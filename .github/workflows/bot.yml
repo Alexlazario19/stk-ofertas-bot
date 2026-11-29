@@ -1,57 +1,8 @@
 name: Bot de ofertas
-
-on:
-  schedule:
-    - cron: "*/10 * * * *"   # a cada 10 minutos (o GitHub pode atrasar alguns minutos)
-  workflow_dispatch:          # botão "Run workflow" para rodar na hora
-
-concurrency:
-  group: bot-ofertas
-  cancel-in-progress: false
-
+on: workflow_dispatch
 jobs:
   rodar:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Instalar dependências
-        run: pip install requests feedparser python-dotenv
-
-      # Memória do bot (o que já foi postado) guardada entre uma rodada e outra
-      - name: Recuperar memória
-        uses: actions/cache/restore@v4
-        with:
-          path: ofertas.db
-          key: ofertas-db-${{ github.run_id }}
-          restore-keys: ofertas-db-
-
-      - name: Rodar o bot
-        run: python bot.py
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
-          TELEGRAM_ADMIN_ID: ${{ secrets.TELEGRAM_ADMIN_ID }}
-          AMAZON_TAG: ${{ secrets.AMAZON_TAG }}
-          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
-          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
-          ALI_APP_KEY: ${{ secrets.ALI_APP_KEY }}
-          ALI_APP_SECRET: ${{ secrets.ALI_APP_SECRET }}
-          ALI_TRACKING_ID: ${{ secrets.ALI_TRACKING_ID }}
-          CANAIS_FONTE: ${{ secrets.CANAIS_FONTE }}
-          FEEDS: ${{ vars.FEEDS }}
-          MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '3' }}
-          INTERVALO_POSTS: ${{ vars.INTERVALO_POSTS || '20' }}
-          ML_ATIVO: "0"
-
-      - name: Salvar memória
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: ofertas.db
-          key: ofertas-db-${{ github.run_id }}
+      - run: pip install requests && python diag.py && fc-list | grep -i -E "dejavu|liberation|noto" | head -5
