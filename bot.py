@@ -170,6 +170,7 @@ def processar(teste=False):
             texto = telegram_api.montar_mensagem(
                 oferta.titulo, oferta.preco, nome_loja, link_visivel or link_final,
                 oferta.preco_antigo, oferta.cupom, oferta.preco_app,
+                oferta.cupom_texto, oferta.preco_cupom,
             )
             if teste:
                 foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)

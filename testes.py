@@ -144,6 +144,15 @@ def testa_eletronicos():
         assert not d.eh_eletronico(t), t
 
 
+def testa_cupom_aliexpress():
+    import fontes
+    t, final = fontes._calcular_cupom({"code_value": "R$30,00", "code_mini_spend": "R$200,00"}, 287.0)
+    assert t == "R$ 30,00 OFF acima de R$ 200,00" and final == "R$ 257,00", (t, final)
+    assert fontes._calcular_cupom({"code_value": "US $5.00", "code_mini_spend": "US $30"}, 287.0) == ("", "")
+    t, final = fontes._calcular_cupom({"code_value": "R$30,00", "code_mini_spend": "R$400,00"}, 287.0)
+    assert final == ""  # não atinge o mínimo
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

@@ -35,6 +35,8 @@ class Oferta:
     link_afiliado: str = ""
     chave: str = ""
     preco_app: str = ""  # preço no app (AliExpress), quando menor
+    cupom_texto: str = ""  # ex: "R$ 30,00 OFF acima de R$ 200,00"
+    preco_cupom: str = ""  # preço final estimado com o cupom
     desconto: int = 0
     vendas: int = 0
 
@@ -235,6 +237,36 @@ def _reais(valor):
     return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _numero_brl(valor):
+    """'R$30,00' / 'BRL 30.00' / '30' -> (30.0, eh_reais). Só confia em reais."""
+    texto = str(valor or "").strip()
+    if not texto:
+        return 0.0, False
+    reais = "R$" in texto or "BRL" in texto.upper()
+    estrangeira = any(m in texto.upper() for m in ("US$", "USD", "$US", "€", "EUR"))
+    numero = re.sub(r"[^\d,.]", "", texto)
+    if "," in numero and "." in numero:
+        numero = numero.replace(".", "").replace(",", ".")
+    else:
+        numero = numero.replace(",", ".")
+    try:
+        return float(numero), reais and not estrangeira
+    except ValueError:
+        return 0.0, False
+
+
+def _calcular_cupom(info, preco):
+    """Texto do cupom e preço final estimado, só quando os valores vêm em reais."""
+    valor, valor_brl = _numero_brl(info.get("code_value"))
+    minimo, minimo_brl = _numero_brl(info.get("code_mini_spend"))
+    if not (valor_brl and valor > 0) or (info.get("code_mini_spend") and not minimo_brl):
+        return "", ""
+    texto = f"{_reais(valor)} OFF" + (f" acima de {_reais(minimo)}" if minimo else "")
+    if preco >= minimo and preco > valor:
+        return texto, _reais(preco - valor)
+    return texto, ""
+
+
 def ofertas_aliexpress():
     from lojas import buscar_aliexpress
 
@@ -264,10 +296,11 @@ def ofertas_aliexpress():
         if not p.get("promotion_link") or not p.get("product_title"):
             continue
         # Cupom do vendedor/plataforma, quando a API informa
-        cupom = ""
+        cupom, cupom_texto, preco_cupom = "", "", ""
         info = p.get("promo_code_info") or {}
         if isinstance(info, dict) and info.get("promo_code"):
             cupom = str(info["promo_code"]).upper()
+            cupom_texto, preco_cupom = _calcular_cupom(info, venda)
         ofertas.append(Oferta(
             id=f"ali:{p.get('product_id')}",
             titulo=p["product_title"],
@@ -280,6 +313,8 @@ def ofertas_aliexpress():
             link_afiliado=p["promotion_link"],
             chave=f"AliExpress:{p.get('product_id')}",
             preco_app=_reais(app) if 0 < app < venda else "",
+            cupom_texto=cupom_texto,
+            preco_cupom=preco_cupom,
             desconto=desconto,
             vendas=int(p.get("lastest_volume") or 0),
         ))

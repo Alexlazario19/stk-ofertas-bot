@@ -250,7 +250,8 @@ def _link_curto(link):
     return host in ENCURTADORES_OFICIAIS and len(link) <= 80
 
 
-def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app=""):
+def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app="",
+           cupom_texto="", preco_cupom=""):
     """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
@@ -275,6 +276,9 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         linhas.append("🪙 Use suas moedas no app para descontar ainda mais")
     if cupom == "*":
         linhas.append("🎟️ Ative o cupom na página do produto")
+    elif cupom and cupom_texto:
+        final = f" → fica <b>{e(preco_cupom)}</b>" if preco_cupom else ""
+        linhas.append(f"🎟️ Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
     elif cupom:
         linhas.append(f"🎟️ Use o cupom: <code>{e(cupom)}</code>")
     linhas.append(f"🏬 Vendido na {e(loja)}")
