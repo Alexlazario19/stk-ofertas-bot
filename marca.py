@@ -1,52 +1,34 @@
-"""Marca d'água com a foto do canal, bem clarinha, no canto inferior esquerdo."""
+"""Marca d'água discreta: o texto "STK OFERTAS" em cinza no canto inferior esquerdo."""
 import io
 import logging
 
 import requests
 
-import config
-
 log = logging.getLogger("marca")
 
-OPACIDADE = 0.35  # 0 = invisível, 1 = sólida
-TAMANHO = 0.14    # largura da marca em relação à foto
-MARGEM = 0.03     # distância da borda em relação à foto
+TEXTO = "STK OFERTAS"
+OPACIDADE = 0.45   # 0 = invisível, 1 = sólida
+ALTURA = 0.035     # altura da letra em relação à foto
+MARGEM = 0.025     # distância da borda em relação à foto
+COR = (128, 128, 128)  # cinza
 
-_logo = None
-_tentou = False
-
-
-def _logo_do_canal():
-    """Baixa a foto do canal pela API do Telegram (uma vez por execução)."""
-    global _logo, _tentou
-    if _tentou:
-        return _logo
-    _tentou = True
-    try:
-        from PIL import Image
-
-        base = f"https://api.telegram.org/bot{config.TELEGRAM_TOKEN}"
-        chat = requests.get(f"{base}/getChat", params={"chat_id": config.TELEGRAM_CANAL}, timeout=20).json()
-        file_id = chat["result"]["photo"]["big_file_id"]
-        arquivo = requests.get(f"{base}/getFile", params={"file_id": file_id}, timeout=20).json()
-        caminho = arquivo["result"]["file_path"]
-        img = requests.get(f"https://api.telegram.org/file/bot{config.TELEGRAM_TOKEN}/{caminho}", timeout=30)
-        _logo = Image.open(io.BytesIO(img.content)).convert("RGBA")
-    except Exception as e:  # sem foto no canal, sem Pillow, Telegram fora...
-        log.warning("Sem marca d'água (não consegui a foto do canal): %s", e)
-        _logo = None
-    return _logo
+FONTES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+]
 
 
-def _circulo(logo):
-    """Recorta a foto do canal em círculo, como aparece no Telegram."""
-    from PIL import Image, ImageDraw
+def _fonte(tamanho):
+    from PIL import ImageFont
 
-    mascara = Image.new("L", logo.size, 0)
-    ImageDraw.Draw(mascara).ellipse((0, 0, *logo.size), fill=255)
-    redondo = logo.copy()
-    redondo.putalpha(mascara)
-    return redondo
+    for caminho in FONTES:
+        try:
+            return ImageFont.truetype(caminho, tamanho)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=tamanho)
 
 
 def aplicar(imagem):
@@ -55,31 +37,22 @@ def aplicar(imagem):
     if not imagem:
         return imagem
     try:
-        from PIL import Image
+        from PIL import Image, ImageDraw
 
-        dados = imagem
-        if isinstance(imagem, str):
-            dados = requests.get(imagem, timeout=20).content
-        logo = _logo_do_canal()
-        if logo is None:
-            return imagem
+        dados = requests.get(imagem, timeout=20).content if isinstance(imagem, str) else imagem
         foto = Image.open(io.BytesIO(dados)).convert("RGBA")
         if foto.width < 300:  # fotos pequenas ficam melhores ampliadas
             fator = 600 / foto.width
             foto = foto.resize((600, int(foto.height * fator)), Image.LANCZOS)
 
-        lado = int(min(foto.size) * TAMANHO)
-        # Logo em tons de cinza
-        cinza = logo.convert("L").convert("RGBA")
-        cinza.putalpha(logo.getchannel("A"))
-        marca = _circulo(cinza).resize((lado, lado), Image.LANCZOS)
-        alfa = marca.getchannel("A").point(lambda a: int(a * OPACIDADE))
-        marca.putalpha(alfa)
+        tamanho = max(12, int(foto.height * ALTURA))
+        fonte = _fonte(tamanho)
+        margem = int(min(foto.size) * MARGEM)
 
         camada = Image.new("RGBA", foto.size, (0, 0, 0, 0))
-        margem = int(min(foto.size) * MARGEM)
-        # canto inferior esquerdo
-        camada.paste(marca, (margem, foto.height - lado - margem), marca)
+        desenho = ImageDraw.Draw(camada)
+        desenho.text((margem, foto.height - margem), TEXTO, font=fonte,
+                     fill=(*COR, int(255 * OPACIDADE)), anchor="ld")
         final = Image.alpha_composite(foto, camada).convert("RGB")
 
         saida = io.BytesIO()
