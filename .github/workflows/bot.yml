@@ -48,9 +48,12 @@ jobs:
           ALI_TRACKING_ID: ${{ secrets.ALI_TRACKING_ID }}
           CANAIS_FONTE: ${{ secrets.CANAIS_FONTE }}
           FEEDS: ${{ vars.FEEDS }}
-          MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '2' }}
+          MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '1' }}
           INTERVALO_POSTS: ${{ vars.INTERVALO_POSTS || '20' }}
-          ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '40' }}
+          ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '50' }}
+          PRECO_MIN: ${{ vars.PRECO_MIN || '30' }}
+          DESCONTO_MIN_CANAIS: ${{ vars.DESCONTO_MIN_CANAIS || '20' }}
+          ALI_VENDAS_MIN: ${{ vars.ALI_VENDAS_MIN || '50' }}
           ALI_POR_RODADA: ${{ vars.ALI_POR_RODADA || '1' }}
           SO_ELETRONICOS: ${{ vars.SO_ELETRONICOS || '1' }}
           SILENCIO_INICIO: ${{ vars.SILENCIO_INICIO || '0' }}

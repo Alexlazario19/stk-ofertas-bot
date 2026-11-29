@@ -63,7 +63,14 @@ def aplicar(imagem):
         return imagem
 
 
-def arte_cupons(validos, titulo="CUPONS ALIEXPRESS"):
+TEMAS = {
+    # degradê (topo -> base) e cor do valor do cupom
+    "AliExpress": ((230, 40, 40), (245, 130, 20), (220, 40, 30)),
+    "Amazon": ((19, 25, 33), (35, 47, 62), (230, 120, 0)),
+}
+
+
+def arte_cupons(validos, titulo="CUPONS ALIEXPRESS", tema="AliExpress"):
     """Imagem 1080x1080 com os cupons (código, valor e compra mínima)."""
     try:
         from PIL import Image, ImageDraw
@@ -71,10 +78,10 @@ def arte_cupons(validos, titulo="CUPONS ALIEXPRESS"):
         L = 1080
         img = Image.new("RGB", (L, L))
         d = ImageDraw.Draw(img)
-        # fundo em degradê vermelho -> laranja
+        topo, base, destaque = TEMAS.get(tema, TEMAS["AliExpress"])
         for y in range(L):
             t = y / L
-            d.line([(0, y), (L, y)], fill=(int(230 + 15 * t), int(40 + 90 * t), int(40 - 20 * t)))
+            d.line([(0, y), (L, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(topo, base)))
         branco, escuro = (255, 255, 255), (40, 20, 10)
         d.text((L // 2, 110), titulo, font=_fonte(78), fill=branco, anchor="mm")
         d.text((L // 2, 185), "toque no código no post para copiar", font=_fonte(32), fill=branco, anchor="mm")
@@ -90,7 +97,7 @@ def arte_cupons(validos, titulo="CUPONS ALIEXPRESS"):
                           fill=img.getpixel((5, y + altura // 2)))
             d.text((115, y + altura // 2), codigo, font=_fonte(52), fill=escuro, anchor="lm")
             if valor:
-                d.text((L - 115, y + 38), f"{valor} OFF", font=_fonte(40), fill=(220, 40, 30), anchor="rm")
+                d.text((L - 115, y + 38), f"{valor} OFF", font=_fonte(40), fill=destaque, anchor="rm")
                 if minimo:
                     d.text((L - 115, y + 82), f"acima de {minimo}", font=_fonte(28), fill=(110, 110, 110), anchor="rm")
             else:

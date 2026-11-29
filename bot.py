@@ -130,32 +130,41 @@ def _oferta_de_canal(oferta, banco, ml, teste):
     return chave, loja, link_final, lojas.foto_produto(loja, url_limpa)
 
 
-def postar_cupons(banco, validos, teste=False):
-    """Post "CUPONS ALIEXPRESS ATIVOS" quando aparecem cupons novos
-    (no máximo um a cada CUPONS_INTERVALO_HORAS)."""
-    if not validos or not lojas.loja_configurada(lojas.ALIEXPRESS):
+def postar_cupons(banco, loja, teste=False):
+    """Post "CUPONS <LOJA>" com arte quando aparecem cupons novos da loja
+    (no máximo um por loja a cada CUPONS_INTERVALO_HORAS)."""
+    if not lojas.loja_configurada(loja):
         return
+    validos = banco.cupons_validos(loja=loja)
+    if not validos:
+        return
+    chave = "" if loja == lojas.ALIEXPRESS else f"_{loja.lower()}"
     codigos = {c for c, _, _ in validos}
-    ja_postados = set(filter(None, banco.ler_estado("cupons_postados").split(",")))
-    ultimo = float(banco.ler_estado("cupons_quando", "0") or 0)
+    ja_postados = set(filter(None, banco.ler_estado(f"cupons_postados{chave}").split(",")))
+    ultimo = float(banco.ler_estado(f"cupons_quando{chave}", "0") or 0)
     if not (codigos - ja_postados) or time.time() - ultimo < config.CUPONS_INTERVALO_HORAS * 3600:
         return
-    link = lojas.link_aliexpress("https://pt.aliexpress.com/") or ""
-    campanhas = lojas.campanhas_aliexpress()
+    if loja == lojas.ALIEXPRESS:
+        link = lojas.link_aliexpress("https://pt.aliexpress.com/") or ""
+        campanhas = lojas.campanhas_aliexpress()
+    else:
+        link = lojas.encurtar(lojas.link_amazon("https://www.amazon.com.br/") or "", "amazon") or ""
+        campanhas = []
     # cupons com valor primeiro, do menor para o maior valor mínimo de compra
     def ordem(c):
         minimo = float(c[2].replace("R$", "").replace(".", "").replace(",", ".").strip() or 0) if c[2] else 0
         return (not c[1], minimo)
     lista = sorted(validos, key=ordem)[:8]
-    texto = descricoes.post_cupons(lista, link, campanhas)
-    arte = marca.arte_cupons(lista[:6])
+    texto = descricoes.post_cupons(lista, link, campanhas, loja=loja,
+                                   prime=lojas.link_prime(banco) if loja == lojas.AMAZON else "")
+    arte = marca.arte_cupons(lista[:6], titulo=f"CUPONS {loja.upper()}", tema=loja)
     if teste:
         print("\n" + "-" * 50 + "\n" + texto)
         return
     if telegram_api.postar(texto, arte):
-        banco.gravar_estado("cupons_postados", ",".join(sorted(codigos | ja_postados)))
-        banco.gravar_estado("cupons_quando", time.time())
-        log.info("Post de cupons do AliExpress: %s", ", ".join(sorted(codigos)))
+        banco.gravar_estado(f"cupons_postados{chave}", ",".join(sorted(codigos | ja_postados)))
+        banco.gravar_estado(f"cupons_quando{chave}", time.time())
+        log.info("Post de cupons %s: %s", loja, ", ".join(sorted(codigos)))
 
 
 def processar(teste=False):
@@ -167,8 +176,8 @@ def processar(teste=False):
     try:
         dos_canais = 0
         ofertas = coletar()
-        for cupom, canal in CUPONS_VISTOS:
-            banco.guardar_cupom(cupom, canal)
+        for cupom, canal, loja_cupom in CUPONS_VISTOS:
+            banco.guardar_cupom(cupom, canal, loja_cupom)
         validos = banco.cupons_validos()
         codigos_validos = {c for c, _, _ in validos}
         for oferta in ofertas:
@@ -187,10 +196,15 @@ def processar(teste=False):
                 continue
             if config.LIMITE_TOTAL and postadas >= config.LIMITE_TOTAL:
                 break
-            if config.DESCONTO_MIN:
-                pct = oferta.desconto or descricoes.desconto(oferta.preco, oferta.preco_antigo)
-                if pct < config.DESCONTO_MIN:
-                    continue  # sem marcar: pode sair de dia, se ainda estiver valendo
+            # Filtro de qualidade: nada muito barato nem com desconto fraco
+            pct = oferta.desconto or descricoes.desconto(oferta.preco, oferta.preco_antigo)
+            valor = descricoes._valor(oferta.preco) if oferta.preco else 0
+            if (valor and valor < config.PRECO_MIN) or (oferta.preco_antigo and pct < config.DESCONTO_MIN_CANAIS):
+                if not teste:
+                    banco.marcar(oferta.id, "fraca")
+                continue
+            if config.DESCONTO_MIN and pct < config.DESCONTO_MIN:
+                continue  # sem marcar: pode sair de dia, se ainda estiver valendo
             if config.SO_ELETRONICOS and not descricoes.eh_eletronico(oferta.titulo):
                 log.info("Pulando '%s' (não é eletrônico)", oferta.titulo[:60])
                 if not teste:
@@ -229,6 +243,7 @@ def processar(teste=False):
                 oferta.preco_antigo, cupom, oferta.preco_app,
                 oferta.cupom_texto, oferta.preco_cupom,
                 moedas=oferta.moedas, cupons_dia=cupons_dia,
+                prime=lojas.link_prime(banco) if nome_loja == lojas.AMAZON else "",
             )
             if teste:
                 foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)
@@ -250,7 +265,8 @@ def processar(teste=False):
                 log.info("Postado: %s", oferta.titulo[:60])
                 time.sleep(config.INTERVALO_POSTS)
         if not config.SILENCIOSO:
-            postar_cupons(banco, validos, teste)
+            for loja_cupom in (lojas.ALIEXPRESS, lojas.AMAZON):
+                postar_cupons(banco, loja_cupom, teste)
     finally:
         ml.fechar()
     log.info("Rodada terminada: %d oferta(s) %s.", postadas, "simuladas" if teste else "postadas")
@@ -321,10 +337,13 @@ def main():
         config.MAX_POR_RODADA += 1
         config.ALI_POR_RODADA += 1
     log.info("Modo de postagem: %s", m)
+    busca_ali = config.ALI_BUSCA
     try:
         for i in range(repetir):
             if i:
                 time.sleep(pausa)
+            # Busca própria do AliExpress só na 1ª conferência (menos volume)
+            config.ALI_BUSCA = busca_ali and i == 0
             processar(teste)
     except Exception as e:
         log.exception("Erro inesperado")

@@ -39,14 +39,14 @@ ALI_APP_SECRET = _txt("ALI_APP_SECRET")
 ALI_TRACKING_ID = _txt("ALI_TRACKING_ID")
 # Busca própria de produtos em alta no AliExpress (além dos canais)
 ALI_BUSCA = _txt("ALI_BUSCA", "1") == "1" and bool(_txt("ALI_APP_KEY"))
-ALI_DESCONTO_MIN = _int("ALI_DESCONTO_MIN", 40)  # % mínimo de desconto
+ALI_DESCONTO_MIN = _int("ALI_DESCONTO_MIN", 50)  # % mínimo de desconto
 ALI_POR_RODADA = _int("ALI_POR_RODADA", 1)  # quantas ofertas da busca por rodada
 
 ML_ATIVO = _txt("ML_ATIVO", "1") == "1"
 ML_ETIQUETA = _txt("ML_ETIQUETA")
 ML_SESSAO = PASTA / "ml_sessao.json"
 
-MAX_POR_RODADA = _int("MAX_POR_RODADA", 3)
+MAX_POR_RODADA = _int("MAX_POR_RODADA", 1)
 INTERVALO_POSTS = _int("INTERVALO_POSTS", 30)
 # Horário de silêncio (horário de Brasília) e datas de grandes promoções
 SILENCIO_INICIO = _int("SILENCIO_INICIO", 0)   # 0h
@@ -56,6 +56,10 @@ DATAS_EVENTO = _txt("DATAS_EVENTO")  # ex: 2027-07-08..2027-07-10 (Prime Day)
 LIMITE_TOTAL = 0       # 0 = sem limite total por conferência (ajustado pelo modo)
 SILENCIOSO = False     # posts sem som de notificação (ajustado pelo modo)
 DESCONTO_MIN = 0       # desconto mínimo para qualquer oferta (ajustado pelo modo)
+# Filtro de qualidade: só ofertas que valem a pena
+PRECO_MIN = _int("PRECO_MIN", 30)              # ignora produtos abaixo de R$ X
+DESCONTO_MIN_CANAIS = _int("DESCONTO_MIN_CANAIS", 20)  # % mínimo quando o canal informa o preço antigo
+ALI_VENDAS_MIN = _int("ALI_VENDAS_MIN", 50)    # vendas mínimas na busca do AliExpress
 # Intervalo mínimo entre posts de "CUPONS ALIEXPRESS ATIVOS"
 CUPONS_INTERVALO_HORAS = _int("CUPONS_INTERVALO_HORAS", 4)
 # Só posta eletrônicos e parecidos (0 = posta qualquer categoria)

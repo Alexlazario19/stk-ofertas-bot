@@ -256,23 +256,28 @@ ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "a.aliexpress.com", "s.shopee
                          "tinyurl.com", "is.gd")
 
 
-def post_cupons(validos, link, campanhas=()):
-    """Post com os cupons gerais do AliExpress do momento."""
+def post_cupons(validos, link, campanhas=(), loja="AliExpress", prime=""):
+    """Post com os cupons gerais da loja no momento."""
     e = html.escape
-    linhas = ["<b>🎟️ CUPONS ALIEXPRESS ATIVOS 🎟️</b>", ""]
+    linhas = [f"<b>🎟️ CUPONS {e(loja.upper())} ATIVOS 🎟️</b>", ""]
     if campanhas:
         linhas += [f"📅 Em destaque: {e(' • '.join(campanhas))}", ""]
     com_valor = [c for c in validos if c[1]]
     sem_valor = [c for c in validos if not c[1]]
     for codigo, valor, minimo in com_valor:
-        linhas.append(f"💎 {e(valor)} OFF acima de {e(minimo)}: <code>{e(codigo)}</code>")
+        acima = f" acima de {e(minimo)}" if minimo else ""
+        linhas.append(f"💎 {e(valor)} OFF{acima}: <code>{e(codigo)}</code>")
     if sem_valor:
         linhas.append("🏷️ " + " | ".join(f"<code>{e(c)}</code>" for c, _, _ in sem_valor))
-    linhas += ["", "💡 Toque no código para copiar e use no carrinho do app ou do site.",
-               "⚠️ Cupons são limitados e podem acabar a qualquer momento!"]
+    linhas += ["", "💡 Toque no código para copiar e use no carrinho."]
+    if loja == "Amazon":
+        linhas.append("⚠️ Confira as regras: muitos cupons valem só para produtos vendidos e entregues pela Amazon.")
+    linhas.append("⏳ Cupons são limitados e podem acabar a qualquer momento!")
     if link:
-        linhas += ["", "<b>👇 Aproveite no AliExpress:</b>", f"🔗 {e(link)}"]
-    linhas += ["", ASSINATURA]
+        linhas += ["", f"<b>👇 Aproveite na {e(loja)}:</b>", f"🔗 {e(link)}"]
+    if prime:
+        linhas.append(f"👑 Teste o Prime grátis por 30 dias: {e(prime)}")
+    linhas += ["", "🔔 Ative as notificações do canal para não perder nenhum cupom!", "", ASSINATURA]
     return "\n".join(linhas)
 
 
@@ -286,7 +291,7 @@ def _link_curto(link):
 
 
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app="",
-           cupom_texto="", preco_cupom="", moedas=0, cupons_dia=()):
+           cupom_texto="", preco_cupom="", moedas=0, cupons_dia=(), prime=""):
     """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
@@ -332,7 +337,11 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         # Link longo com a ID (Amazon): fica escondido atrás do texto clicável
         linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">{rng.choice(CHAMADA_LINK)}</a></b>", ""]
     convite = rng.choice(CONVITES)
-    linhas += [rng.choice(FECHAMENTOS), convite, "", ASSINATURA]
+    linhas += [rng.choice(FECHAMENTOS), convite]
+    linha_prime = f"👑 Frete grátis com Prime (30 dias grátis): {e(prime)}" if prime else ""
+    if linha_prime:
+        linhas.append(linha_prime)
+    linhas += ["", ASSINATURA]
 
     # Legenda de foto no Telegram: no máximo 1024 caracteres visíveis
     def tamanho():
@@ -340,6 +349,8 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         visivel = html.unescape(re.sub(r"<[^>]+>", "", "\n".join(linhas)))
         return len(visivel.encode("utf-16-le")) // 2
 
+    if tamanho() > LIMITE and linha_prime:
+        linhas.remove(linha_prime)
     if tamanho() > LIMITE:
         linhas.remove(convite)
     while tamanho() > LIMITE and any(l.startswith("✅") for l in linhas):

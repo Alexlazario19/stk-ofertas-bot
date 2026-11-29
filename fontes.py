@@ -12,7 +12,7 @@ import requests
 import config
 import cupons
 
-# (Cupom, canal) vistos nesta rodada; o bot guarda no banco
+# (Cupom, canal, loja) vistos nesta rodada; o bot guarda no banco
 CUPONS_VISTOS = []
 
 log = logging.getLogger("fontes")
@@ -196,10 +196,11 @@ def ler_canal(canal):
         linhas = _linhas(texto_html.group(1))
         hrefs = _HREF.findall(texto_html.group(1))
         texto = "\n".join(linhas)
-        # Cupons do AliExpress citados no canal (inclusive em posts só de cupom)
-        if cupons.eh_aliexpress(texto, hrefs):
+        # Cupons do AliExpress e da Amazon citados no canal (inclusive em posts só de cupom)
+        loja_cupom = cupons.loja_do_cupom(texto, hrefs)
+        if loja_cupom:
             for c in cupons.extrair(texto):
-                CUPONS_VISTOS.append((c, canal))
+                CUPONS_VISTOS.append((c, canal, loja_cupom))
         link = _escolher_link(hrefs)
         titulo = _titulo(linhas)
         if not link or not titulo:
@@ -302,7 +303,9 @@ def ofertas_aliexpress():
         # Desconto conferido pelos próprios preços, não só pelo campo "discount"
         if original > venda:
             desconto = max(desconto, round(100 - venda / original * 100))
-        if desconto < config.ALI_DESCONTO_MIN or (nota and nota < 90):
+        if desconto < config.ALI_DESCONTO_MIN or (nota and nota < 92):
+            continue
+        if venda < config.PRECO_MIN or int(p.get("lastest_volume") or 0) < config.ALI_VENDAS_MIN:
             continue
         if not p.get("promotion_link") or not p.get("product_title"):
             continue

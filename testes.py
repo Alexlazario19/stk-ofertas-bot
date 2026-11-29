@@ -196,6 +196,24 @@ def testa_cupom_exclusivo():
     assert [c.codigo for c in cupons.extrair("Cupom: LIBRETX56XB ou AFFBF03")] == ["AFFBF03"]
 
 
+def testa_cupons_amazon():
+    import pathlib, tempfile, cupons, banco, descricoes
+    b = banco.Banco(pathlib.Path(tempfile.mkdtemp()) / "t.db")
+    texto = "🚨 Cupom Amazon\n🏷 R$15 OFF em R$60: 15OFFDOMINGO\n🛒 https://link.amazon/B0aP7abwq"
+    assert cupons.loja_do_cupom(texto, ["https://link.amazon/B0aP7abwq"]) == "Amazon"
+    for canal in ("a", "b"):
+        for c in cupons.extrair(texto):
+            b.guardar_cupom(c, canal, "Amazon")
+    b.guardar_cupom(cupons.Cupom("AFFBF01"), "a")
+    b.guardar_cupom(cupons.Cupom("AFFBF01"), "b")
+    assert b.cupons_validos(loja="Amazon") == [("15OFFDOMINGO", "R$ 15", "R$ 60")]
+    assert [c for c, _, _ in b.cupons_validos()] == ["AFFBF01"]
+    post = descricoes.post_cupons(b.cupons_validos(loja="Amazon"), "https://tinyurl.com/x", loja="Amazon",
+                                  prime="https://tinyurl.com/stk-prime")
+    assert "CUPONS AMAZON" in post and "R$ 15 OFF acima de R$ 60" in post
+    assert "Ative as notificações" in post and "Prime grátis" in post
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

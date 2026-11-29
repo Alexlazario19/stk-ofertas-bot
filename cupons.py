@@ -10,14 +10,14 @@ from dataclasses import dataclass
 _NUM = r"\d{1,3}(?:\.\d{3})*(?:,\d{2})?"
 # "R$ 16 OFF em R$ 80: NERD1"  /  "R$ 490 OFF em R$ 3.200: VIVAAE03"
 _COM_VALOR = re.compile(
-    rf"R\$\s?({_NUM})\s*OFF\s*(?:em|acima de|nas compras acima de)\s*R\$\s?({_NUM})\s*:?\s*([A-Z][A-Z0-9]{{3,14}})"
+    rf"R\$\s?({_NUM})\s*OFF\s*(?:em|acima de|nas compras acima de)\s*R\$\s?({_NUM})\s*:?\s*([A-Z0-9][A-Z0-9]{{3,14}})"
 )
 # "Cupom: AFFBF01 ou BLACKAE1 + Moedas"  /  "Usem o cupom: BLACKAE4"
 _LISTA = re.compile(
-    r"(?:cupo[mn]s?|c[óo]digo)\s*:?\s*((?:[A-Z][A-Z0-9]{3,14}(?:\s*(?:ou|\+|,|/|e)\s*|(?=\W|$)))+)",
+    r"(?:cupo[mn]s?|c[óo]digo)\s*:?\s*((?:[A-Z0-9][A-Z0-9]{3,14}(?:\s*(?:ou|\+|,|/|e)\s*|(?=\W|$)))+)",
     re.I,
 )
-_CODIGO = re.compile(r"\b[A-Z][A-Z0-9]{3,14}\b")
+_CODIGO = re.compile(r"\b[A-Z0-9][A-Z0-9]{3,14}\b")
 _PALAVRAS = {"OFF", "MOEDAS", "MOEDA", "APP", "ALIEXPRESS", "LINK", "CUPOM", "CUPONS", "BRL",
              "BLACK", "FRIDAY", "NOVO", "NOVOS", "PRIME"}
 _MOEDAS = re.compile(r"(\d{1,4})\s*moedas", re.I)
@@ -43,6 +43,21 @@ def _valido(codigo):
 
 def eh_aliexpress(texto, links=()):
     return "aliexpress" in texto.lower() or any("aliexpress" in l for l in links)
+
+
+def loja_do_cupom(texto, links=()):
+    """'AliExpress', 'Amazon' ou None, pelo texto e pelos links da mensagem."""
+    links_txt = " ".join(links).lower()
+    if "aliexpress" in links_txt:
+        return "AliExpress"
+    if any(d in links_txt for d in ("amazon.com.br", "amzn.to", "link.amazon")):
+        return "Amazon"
+    t = texto.lower()
+    if "aliexpress" in t:
+        return "AliExpress"
+    if "amazon" in t:
+        return "Amazon"
+    return None
 
 
 def extrair(texto):

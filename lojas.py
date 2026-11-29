@@ -179,6 +179,21 @@ def link_amazon(url_limpa):
     return f"{url_limpa}?tag={config.AMAZON_TAG}"
 
 
+def link_prime(banco=None):
+    """Link de afiliado do teste grátis de 30 dias do Prime (encurtado e guardado)."""
+    if not config.AMAZON_TAG:
+        return ""
+    if banco:
+        salvo = banco.ler_estado("prime_link")
+        if salvo:
+            return salvo
+    longo = f"https://www.amazon.com.br/amazonprime?tag={config.AMAZON_TAG}"
+    curto = encurtar(longo, "prime") or longo
+    if banco and curto != longo:
+        banco.gravar_estado("prime_link", curto)
+    return curto
+
+
 # ----------------------------------------------------------------------------
 # Shopee: Open API oficial (GraphQL + assinatura SHA256)
 # ----------------------------------------------------------------------------
