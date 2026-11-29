@@ -131,7 +131,7 @@ def testa_encurtador():
         lojas.requests.get = original
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "Amazon", "https://tinyurl.com/2abc3def", rng=random.Random(1))
-    assert "🔗 https://tinyurl.com/2abc3def" in m and "@STKOFERTAS" in m
+    assert "🔗 https://tinyurl.com/2abc3def" in m and "t.me/STKOFERTAS" in m
 
 
 def testa_eletronicos():

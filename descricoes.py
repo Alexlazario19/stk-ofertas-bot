@@ -9,7 +9,7 @@ import html
 import random
 import re
 
-ASSINATURA = "📢 <b>STK OFERTAS</b> | @STKOFERTAS"
+ASSINATURA = "📢 <b>STK OFERTAS</b>\n🚀 Mais ofertas e cupons: https://t.me/STKOFERTAS"
 LIMITE = 1000  # margem abaixo dos 1024 do Telegram
 
 CHAMADAS = [
