@@ -227,6 +227,33 @@ def assinatura_ali(parametros, secret):
     return hmac.new(secret.encode(), texto.encode(), hashlib.sha256).hexdigest().upper()
 
 
+# ----------------------------------------------------------------------------
+# Encurtador de links (TinyURL, com is.gd de reserva)
+# ----------------------------------------------------------------------------
+_encurtados = {}
+
+
+def encurtar(link):
+    """Devolve o link encurtado ou None se nenhum encurtador responder."""
+    if link in _encurtados:
+        return _encurtados[link]
+    servicos = [
+        ("https://tinyurl.com/api-create.php", {"url": link}),
+        ("https://is.gd/create.php", {"format": "simple", "url": link}),
+    ]
+    for endereco, params in servicos:
+        try:
+            r = requests.get(endereco, params=params, timeout=15)
+        except requests.RequestException:
+            continue
+        curto = r.text.strip()
+        if r.status_code == 200 and curto.startswith("https://") and len(curto) < 60:
+            _encurtados[link] = curto
+            return curto
+        log.warning("Encurtador %s falhou: %s", endereco.split("/")[2], curto[:120])
+    return None
+
+
 def chamar_ali(metodo, extra):
     """Chama a API de afiliados do AliExpress e devolve o 'resp_result' ou None."""
     if not (config.ALI_APP_KEY and config.ALI_APP_SECRET and config.ALI_TRACKING_ID):

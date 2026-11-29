@@ -9,7 +9,7 @@ import html
 import random
 import re
 
-ASSINATURA = "📢 <b>STK OFERTAS</b>"
+ASSINATURA = "📢 <b>STK OFERTAS</b> | @STKOFERTAS"
 LIMITE = 1000  # margem abaixo dos 1024 do Telegram
 
 CHAMADAS = [
@@ -214,7 +214,8 @@ def desconto(preco, preco_antigo):
     return 0
 
 
-ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "s.shopee.com.br", "shope.ee", "amzn.to", "a.co")
+ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "s.shopee.com.br", "shope.ee", "amzn.to", "a.co",
+                         "tinyurl.com", "is.gd")
 
 
 def _link_curto(link):
