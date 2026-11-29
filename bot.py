@@ -21,7 +21,7 @@ import marca
 import lojas
 import telegram_api
 from banco import Banco
-from fontes import coletar
+from fontes import CUPONS_VISTOS, coletar
 
 logging.basicConfig(
     level=logging.INFO,
@@ -129,6 +129,34 @@ def _oferta_de_canal(oferta, banco, ml, teste):
     return chave, loja, link_final, lojas.foto_produto(loja, url_limpa)
 
 
+def postar_cupons(banco, validos, teste=False):
+    """Post "CUPONS ALIEXPRESS ATIVOS" quando aparecem cupons novos
+    (no máximo um a cada CUPONS_INTERVALO_HORAS)."""
+    if not validos or not lojas.loja_configurada(lojas.ALIEXPRESS):
+        return
+    codigos = {c for c, _, _ in validos}
+    ja_postados = set(filter(None, banco.ler_estado("cupons_postados").split(",")))
+    ultimo = float(banco.ler_estado("cupons_quando", "0") or 0)
+    if not (codigos - ja_postados) or time.time() - ultimo < config.CUPONS_INTERVALO_HORAS * 3600:
+        return
+    link = lojas.link_aliexpress("https://pt.aliexpress.com/") or ""
+    campanhas = lojas.campanhas_aliexpress()
+    # cupons com valor primeiro, do menor para o maior valor mínimo de compra
+    def ordem(c):
+        minimo = float(c[2].replace("R$", "").replace(".", "").replace(",", ".").strip() or 0) if c[2] else 0
+        return (not c[1], minimo)
+    lista = sorted(validos, key=ordem)[:8]
+    texto = descricoes.post_cupons(lista, link, campanhas)
+    arte = marca.arte_cupons(lista[:6])
+    if teste:
+        print("\n" + "-" * 50 + "\n" + texto)
+        return
+    if telegram_api.postar(texto, arte):
+        banco.gravar_estado("cupons_postados", ",".join(sorted(codigos | ja_postados)))
+        banco.gravar_estado("cupons_quando", time.time())
+        log.info("Post de cupons do AliExpress: %s", ", ".join(sorted(codigos)))
+
+
 def processar(teste=False):
     banco = Banco()
     banco.limpar_antigos()
@@ -137,7 +165,12 @@ def processar(teste=False):
     da_busca = 0  # ofertas da busca própria (AliExpress) nesta rodada
     try:
         dos_canais = 0
-        for oferta in coletar():
+        ofertas = coletar()
+        for cupom, canal in CUPONS_VISTOS:
+            banco.guardar_cupom(cupom, canal)
+        validos = banco.cupons_validos()
+        codigos_validos = {c for c, _, _ in validos}
+        for oferta in ofertas:
             # Vagas separadas: MAX_POR_RODADA para os canais e ALI_POR_RODADA para a busca
             if dos_canais >= config.MAX_POR_RODADA and da_busca >= config.ALI_POR_RODADA:
                 break
@@ -177,10 +210,18 @@ def processar(teste=False):
             # Só não encurta se já for um link curto oficial da loja (ex: s.click.aliexpress)
             link_visivel = (link_final if descricoes.eh_link_curto(link_final)
                             else lojas.encurtar(link_final, nome_loja))
+            cupom, cupons_dia = oferta.cupom, []
+            if nome_loja == lojas.ALIEXPRESS:
+                # Não repassa cupom exclusivo de outro canal; usa os cupons gerais do dia
+                if cupom and cupom != "*" and cupom not in codigos_validos and not oferta.cupom_texto:
+                    cupom = ""
+                if not cupom or cupom == "*":
+                    cupons_dia = [c for c, _, _ in validos][:2]
             texto = telegram_api.montar_mensagem(
                 oferta.titulo, oferta.preco, nome_loja, link_visivel or link_final,
-                oferta.preco_antigo, oferta.cupom, oferta.preco_app,
+                oferta.preco_antigo, cupom, oferta.preco_app,
                 oferta.cupom_texto, oferta.preco_cupom,
+                moedas=oferta.moedas, cupons_dia=cupons_dia,
             )
             if teste:
                 foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)
@@ -200,6 +241,8 @@ def processar(teste=False):
                 postadas += 1
                 log.info("Postado: %s", oferta.titulo[:60])
                 time.sleep(config.INTERVALO_POSTS)
+        if not config.SILENCIOSO:
+            postar_cupons(banco, validos, teste)
     finally:
         ml.fechar()
     log.info("Rodada terminada: %d oferta(s) %s.", postadas, "simuladas" if teste else "postadas")

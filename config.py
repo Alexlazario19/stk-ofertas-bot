@@ -56,6 +56,8 @@ DATAS_EVENTO = _txt("DATAS_EVENTO")  # ex: 2027-07-08..2027-07-10 (Prime Day)
 LIMITE_TOTAL = 0       # 0 = sem limite total por conferência (ajustado pelo modo)
 SILENCIOSO = False     # posts sem som de notificação (ajustado pelo modo)
 DESCONTO_MIN = 0       # desconto mínimo para qualquer oferta (ajustado pelo modo)
+# Intervalo mínimo entre posts de "CUPONS ALIEXPRESS ATIVOS"
+CUPONS_INTERVALO_HORAS = _int("CUPONS_INTERVALO_HORAS", 4)
 # Só posta eletrônicos e parecidos (0 = posta qualquer categoria)
 SO_ELETRONICOS = _txt("SO_ELETRONICOS", "1") == "1"
 POSTAR_OUTRAS_LOJAS = _txt("POSTAR_OUTRAS_LOJAS", "0") == "1"

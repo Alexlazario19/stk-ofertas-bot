@@ -56,6 +56,7 @@ jobs:
           SILENCIO_FIM: ${{ vars.SILENCIO_FIM || '7' }}
           NOITE_DESCONTO_MIN: ${{ vars.NOITE_DESCONTO_MIN || '50' }}
           DATAS_EVENTO: ${{ vars.DATAS_EVENTO }}
+          CUPONS_INTERVALO_HORAS: ${{ vars.CUPONS_INTERVALO_HORAS || '4' }}
           ML_ATIVO: "0"
 
       - name: Salvar memória

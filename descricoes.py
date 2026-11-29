@@ -245,6 +245,26 @@ ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "a.aliexpress.com", "s.shopee
                          "tinyurl.com", "is.gd")
 
 
+def post_cupons(validos, link, campanhas=()):
+    """Post com os cupons gerais do AliExpress do momento."""
+    e = html.escape
+    linhas = ["<b>🎟️ CUPONS ALIEXPRESS ATIVOS 🎟️</b>", ""]
+    if campanhas:
+        linhas += [f"📅 Em destaque: {e(' • '.join(campanhas))}", ""]
+    com_valor = [c for c in validos if c[1]]
+    sem_valor = [c for c in validos if not c[1]]
+    for codigo, valor, minimo in com_valor:
+        linhas.append(f"💎 {e(valor)} OFF acima de {e(minimo)}: <code>{e(codigo)}</code>")
+    if sem_valor:
+        linhas.append("🏷️ " + " | ".join(f"<code>{e(c)}</code>" for c, _, _ in sem_valor))
+    linhas += ["", "💡 Toque no código para copiar e use no carrinho do app ou do site.",
+               "⚠️ Cupons são limitados e podem acabar a qualquer momento!"]
+    if link:
+        linhas += ["", "<b>👇 Aproveite no AliExpress:</b>", f"🔗 {e(link)}"]
+    linhas += ["", ASSINATURA]
+    return "\n".join(linhas)
+
+
 def eh_link_curto(link):
     return _link_curto(link)
 
@@ -255,7 +275,7 @@ def _link_curto(link):
 
 
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app="",
-           cupom_texto="", preco_cupom=""):
+           cupom_texto="", preco_cupom="", moedas=0, cupons_dia=()):
     """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
@@ -277,7 +297,14 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
     if preco_app:
         linhas.append(f"📱 No app: <b>{e(preco_app)}</b>")
     if loja == "AliExpress":
-        linhas.append("🪙 Use suas moedas no app para descontar ainda mais")
+        if moedas:
+            linhas.append(f"🪙 + {moedas} moedas no app")
+        else:
+            linhas.append("🪙 Use suas moedas no app para descontar ainda mais")
+        if cupons_dia and (not cupom or cupom == "*"):
+            codigos = " ou ".join(f"<code>{e(c)}</code>" for c in cupons_dia)
+            linhas.append(f"🎟️ Cupons do dia: {codigos}")
+            cupom = ""
     if cupom == "*":
         linhas.append("🎟️ Ative o cupom na página do produto")
     elif cupom and cupom_texto:

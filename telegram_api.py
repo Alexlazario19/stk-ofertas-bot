@@ -25,9 +25,10 @@ def _chamar(metodo, dados, arquivos=None):
 
 
 def montar_mensagem(titulo, preco, loja, link, preco_antigo="", cupom="", preco_app="",
-                    cupom_texto="", preco_cupom=""):
+                    cupom_texto="", preco_cupom="", moedas=0, cupons_dia=()):
     return descricoes.montar(titulo, preco, loja, link, preco_antigo, cupom, preco_app=preco_app,
-                             cupom_texto=cupom_texto, preco_cupom=preco_cupom)
+                             cupom_texto=cupom_texto, preco_cupom=preco_cupom,
+                             moedas=moedas, cupons_dia=cupons_dia)
 
 
 def limpar_titulo(titulo, limite=110):

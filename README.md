@@ -31,6 +31,10 @@ Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cad
 
 Com as chaves do AliExpress cadastradas, o bot também pesquisa **produtos em alta** no AliExpress (um tema diferente a cada rodada: fones, smartwatch, gamer, casa...) e posta só os que têm bom desconto e avaliação acima de 90%. O link de afiliado e a foto já vêm prontos da API.
 
+### Cupons do AliExpress
+
+O bot recolhe os cupons do AliExpress citados nos canais de origem. Só entram os códigos vistos em **2 ou mais canais** nas últimas 24h (cupons gerais da AliExpress; cupons exclusivos de um canal ficam de fora). Quando aparecem cupons novos, ele posta **"CUPONS ALIEXPRESS ATIVOS"** com uma arte própria, valor e compra mínima de cada cupom e o seu link de afiliado (no máximo a cada `CUPONS_INTERVALO_HORAS`, padrão 4h). As ofertas do AliExpress também mostram os cupons do dia e as moedas citadas.
+
 ### Variables (aba "Variables"), todas opcionais
 
 | Nome | O que faz | Padrão |

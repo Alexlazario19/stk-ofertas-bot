@@ -61,3 +61,46 @@ def aplicar(imagem):
     except Exception as e:
         log.warning("Não consegui aplicar a marca d'água: %s", e)
         return imagem
+
+
+def arte_cupons(validos, titulo="CUPONS ALIEXPRESS"):
+    """Imagem 1080x1080 com os cupons (código, valor e compra mínima)."""
+    try:
+        from PIL import Image, ImageDraw
+
+        L = 1080
+        img = Image.new("RGB", (L, L))
+        d = ImageDraw.Draw(img)
+        # fundo em degradê vermelho -> laranja
+        for y in range(L):
+            t = y / L
+            d.line([(0, y), (L, y)], fill=(int(230 + 15 * t), int(40 + 90 * t), int(40 - 20 * t)))
+        branco, escuro = (255, 255, 255), (40, 20, 10)
+        d.text((L // 2, 110), titulo, font=_fonte(78), fill=branco, anchor="mm")
+        d.text((L // 2, 185), "toque no código no post para copiar", font=_fonte(32), fill=branco, anchor="mm")
+
+        itens = validos[:6]
+        altura, topo = 112, 250
+        for i, (codigo, valor, minimo) in enumerate(itens):
+            y = topo + i * (altura + 18)
+            d.rounded_rectangle((70, y, L - 70, y + altura), 26, fill=branco)
+            # "ticket": círculos recortados nas laterais
+            for x in (70, L - 70):
+                d.ellipse((x - 20, y + altura // 2 - 20, x + 20, y + altura // 2 + 20),
+                          fill=img.getpixel((5, y + altura // 2)))
+            d.text((115, y + altura // 2), codigo, font=_fonte(52), fill=escuro, anchor="lm")
+            if valor:
+                d.text((L - 115, y + 38), f"{valor} OFF", font=_fonte(40), fill=(220, 40, 30), anchor="rm")
+                if minimo:
+                    d.text((L - 115, y + 82), f"acima de {minimo}", font=_fonte(28), fill=(110, 110, 110), anchor="rm")
+            else:
+                d.text((L - 115, y + altura // 2), "veja o valor no app", font=_fonte(28),
+                       fill=(110, 110, 110), anchor="rm")
+        d.text((L // 2, L - 70), "STK OFERTAS  •  t.me/STKOFERTAS", font=_fonte(38), fill=branco, anchor="mm")
+
+        saida = io.BytesIO()
+        img.save(saida, "JPEG", quality=92)
+        return saida.getvalue()
+    except Exception as e:
+        log.warning("Não consegui gerar a arte dos cupons: %s", e)
+        return None

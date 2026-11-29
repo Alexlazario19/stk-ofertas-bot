@@ -173,6 +173,22 @@ def testa_agenda():
     config.DATAS_EVENTO = ""
 
 
+def testa_cupons_validos():
+    import pathlib, tempfile, cupons, banco, descricoes
+    b = banco.Banco(pathlib.Path(tempfile.mkdtemp()) / "t.db")
+    for texto, canal in [("Cupom: AFFBF01 ou BLACKAE1", "a"), ("Cupom: AFFBF01", "b"),
+                         ("R$ 16 OFF em R$ 80: NERD1", "a"), ("R$ 30 OFF em R$ 199: BLACKAE1", "c")]:
+        for c in cupons.extrair(texto):
+            b.guardar_cupom(c, canal)
+    validos = b.cupons_validos()
+    assert {c for c, _, _ in validos} == {"AFFBF01", "BLACKAE1"}, validos  # NERD1 só em 1 canal
+    post = descricoes.post_cupons(validos, "https://s.click.aliexpress.com/e/_x")
+    assert "R$ 30 OFF acima de R$ 199" in post and "<code>AFFBF01</code>" in post and "NERD1" not in post
+    m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_y",
+                          moedas=59, cupons_dia=["AFFBF01", "BLACKAE1"])
+    assert "+ 59 moedas" in m and "Cupons do dia" in m
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

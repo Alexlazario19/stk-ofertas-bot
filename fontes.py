@@ -10,6 +10,10 @@ import feedparser
 import requests
 
 import config
+import cupons
+
+# (Cupom, canal) vistos nesta rodada; o bot guarda no banco
+CUPONS_VISTOS = []
 
 log = logging.getLogger("fontes")
 
@@ -39,6 +43,7 @@ class Oferta:
     preco_cupom: str = ""  # preço final estimado com o cupom
     desconto: int = 0
     vendas: int = 0
+    moedas: int = 0  # moedas do AliExpress citadas no canal de origem
 
 
 def _texto(valor):
@@ -189,11 +194,16 @@ def ler_canal(canal):
         if not texto_html:
             continue
         linhas = _linhas(texto_html.group(1))
-        link = _escolher_link(_HREF.findall(texto_html.group(1)))
+        hrefs = _HREF.findall(texto_html.group(1))
+        texto = "\n".join(linhas)
+        # Cupons do AliExpress citados no canal (inclusive em posts só de cupom)
+        if cupons.eh_aliexpress(texto, hrefs):
+            for c in cupons.extrair(texto):
+                CUPONS_VISTOS.append((c, canal))
+        link = _escolher_link(hrefs)
         titulo = _titulo(linhas)
         if not link or not titulo:
             continue
-        texto = "\n".join(linhas)
         preco = _PRECO_POR.search(texto)
         preco = preco.group(1) if preco else (_PRECO.search(texto).group(0) if _PRECO.search(texto) else "")
         antigo = _PRECO_DE.search(texto)
@@ -210,6 +220,7 @@ def ler_canal(canal):
                 # "*" = o preço depende de cupom, mas o canal não disse qual
                 cupom=cupom.group(1).upper() if cupom
                 else ("*" if re.search(r"com\s+cupo|aplique o cupo|ative o cupo", texto, re.I) else ""),
+                moedas=cupons.moedas(texto),
             )
         )
     ofertas.reverse()  # mais novas primeiro
@@ -325,6 +336,7 @@ def ofertas_aliexpress():
 
 
 def coletar():
+    CUPONS_VISTOS.clear()
     todas = []
     for canal in config.CANAIS_FONTE:
         todas.extend(ler_canal(canal))

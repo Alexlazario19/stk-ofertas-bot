@@ -15,6 +15,18 @@ class Banco:
                 situacao TEXT,
                 quando INTEGER
             );
+            CREATE TABLE IF NOT EXISTS cupons (
+                codigo TEXT,
+                canal TEXT,
+                valor TEXT,
+                minimo TEXT,
+                quando INTEGER,
+                PRIMARY KEY (codigo, canal)
+            );
+            CREATE TABLE IF NOT EXISTS estado (
+                chave TEXT PRIMARY KEY,
+                valor TEXT
+            );
             CREATE TABLE IF NOT EXISTS avisos (
                 tipo TEXT PRIMARY KEY,
                 quando INTEGER
@@ -51,6 +63,36 @@ class Banco:
         self.con.commit()
         return True
 
+    # --- cupons -----------------------------------------------------------
+    def guardar_cupom(self, cupom, canal):
+        antigo = self.con.execute(
+            "SELECT valor, minimo FROM cupons WHERE codigo=? AND canal=?", (cupom.codigo, canal)
+        ).fetchone()
+        valor = cupom.valor or (antigo[0] if antigo else "")
+        minimo = cupom.minimo or (antigo[1] if antigo else "")
+        self.con.execute("INSERT OR REPLACE INTO cupons VALUES (?,?,?,?,?)",
+                         (cupom.codigo, canal, valor, minimo, int(time.time())))
+        self.con.commit()
+
+    def cupons_validos(self, horas=24, min_canais=2):
+        """Códigos vistos em pelo menos `min_canais` canais nas últimas `horas`.
+        Devolve [(codigo, valor, minimo)] do mais visto para o menos visto."""
+        limite = int(time.time()) - horas * 3600
+        linhas = self.con.execute(
+            """SELECT codigo, MAX(valor), MAX(minimo), COUNT(DISTINCT canal) AS n
+               FROM cupons WHERE quando > ? GROUP BY codigo HAVING n >= ?
+               ORDER BY n DESC, codigo""", (limite, min_canais)).fetchall()
+        return [(c, v, m) for c, v, m, _ in linhas]
+
+    def ler_estado(self, chave, padrao=""):
+        linha = self.con.execute("SELECT valor FROM estado WHERE chave=?", (chave,)).fetchone()
+        return linha[0] if linha else padrao
+
+    def gravar_estado(self, chave, valor):
+        self.con.execute("INSERT OR REPLACE INTO estado VALUES (?,?)", (chave, str(valor)))
+        self.con.commit()
+
     def limpar_antigos(self, dias=30):
         self.con.execute("DELETE FROM vistos WHERE quando<?", (int(time.time()) - dias * 86400,))
+        self.con.execute("DELETE FROM cupons WHERE quando<?", (int(time.time()) - 3 * 86400,))
         self.con.commit()

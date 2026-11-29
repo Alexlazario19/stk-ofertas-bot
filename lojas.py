@@ -303,6 +303,16 @@ def link_aliexpress(url_limpa):
     return link
 
 
+def campanhas_aliexpress():
+    """Nomes das campanhas em destaque do AliExpress (se a conta tiver acesso)."""
+    resultado = chamar_ali("aliexpress.affiliate.featuredpromo.get", {"fields": "promo_name,promo_desc"})
+    try:
+        promos = resultado["promos"]["promo"] or []
+    except (KeyError, TypeError):
+        return []
+    return [p.get("promo_name", "").strip() for p in promos if p.get("promo_name")][:4]
+
+
 def buscar_aliexpress(palavra, quantidade=30):
     """Produtos do AliExpress para o Brasil, já com link de afiliado.
     Usa a busca padrão (liberada para todo app de afiliado) e, se a conta tiver
