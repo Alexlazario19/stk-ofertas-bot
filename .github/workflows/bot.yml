@@ -21,7 +21,7 @@ jobs:
           python-version: "3.12"
 
       - name: Instalar dependências
-        run: pip install requests feedparser python-dotenv
+        run: pip install requests feedparser python-dotenv pillow
 
       # Memória do bot (o que já foi postado) guardada entre uma rodada e outra
       - name: Recuperar memória

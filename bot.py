@@ -15,6 +15,7 @@ import requests
 
 import config
 import descricoes
+import marca
 import lojas
 import telegram_api
 from banco import Banco
@@ -175,6 +176,8 @@ def processar(teste=False):
                 postadas += 1
                 continue
 
+            if imagem:
+                imagem = marca.aplicar(imagem)  # marca d'água com a foto do canal
             if telegram_api.postar(texto, imagem, link_final):
                 banco.marcar(oferta.id, "postado")
                 if chave:
