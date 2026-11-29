@@ -141,6 +141,35 @@ def dados_produto(loja, url_limpa):
     return _html.unescape(titulo), imagem
 
 
+def foto_produto(loja, url_limpa):
+    """Baixa a foto oficial do produto direto da loja. Retorna os bytes da
+    imagem (JPEG) ou None. Na Amazon usa o endereço público de imagens por
+    ASIN, que funciona mesmo quando a página do produto pede captcha."""
+    if loja != AMAZON:
+        return None
+    m = re.search(r"/dp/([A-Z0-9]{10})", url_limpa)
+    if not m:
+        return None
+    asin = m.group(1)
+    candidatas = [
+        f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_SL1000_.jpg",
+        f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_.jpg",
+        f"https://images-na.ssl-images-amazon.com/images/P/{asin}.01.LZZZZZZZ.jpg",
+    ]
+    melhor = None
+    for url in candidatas:
+        try:
+            r = _sessao.get(url, timeout=20)
+        except requests.RequestException:
+            continue
+        tipo = r.headers.get("content-type", "")
+        # A Amazon devolve um GIF de 1 pixel quando não tem a foto
+        if r.status_code == 200 and tipo.startswith("image/jp") and len(r.content) > 2000:
+            if melhor is None or len(r.content) > len(melhor):
+                melhor = r.content
+    return melhor
+
+
 # ----------------------------------------------------------------------------
 # Amazon: basta acrescentar a tag
 # ----------------------------------------------------------------------------

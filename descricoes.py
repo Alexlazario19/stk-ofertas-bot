@@ -1,0 +1,242 @@
+"""Descrições próprias do STK OFERTAS.
+
+Nada do texto do canal de origem é reaproveitado: o bot usa só o nome do
+produto, o preço e o cupom. A descrição é montada aqui, com frases do canal
+escolhidas pela categoria do produto, os destaques técnicos tirados do nome
+(ex: "8GB", "Core i5", "75Hz") e variações aleatórias para não repetir.
+"""
+import html
+import random
+import re
+
+ASSINATURA = "📢 <b>STK OFERTAS</b>"
+LIMITE = 1000  # margem abaixo dos 1024 do Telegram
+
+CHAMADAS = [
+    "🔥🔥 OFERTA QUENTE 🔥🔥",
+    "⚡ PREÇO DESPENCOU ⚡",
+    "💥 ACHADO DO DIA 💥",
+    "🚨 ALERTA DE PROMOÇÃO 🚨",
+    "🤑 BARATO DEMAIS 🤑",
+    "📉 MENOR PREÇO 📉",
+    "🎯 OFERTA CERTEIRA 🎯",
+    "😱 OLHA ESSE PREÇO 😱",
+]
+
+FECHAMENTOS = [
+    "⏳ Preço pode subir a qualquer momento, corre!",
+    "⏳ Oferta por tempo limitado, garante o seu!",
+    "⏳ Estoque voando, não deixa pra depois!",
+    "⏳ Esses preços somem rápido, aproveita!",
+]
+
+CONVITES = [
+    "Marca aquele amigo que tá precisando 👀",
+    "Manda pra quem tá procurando um desses 📲",
+    "Compartilha com a galera 🤝",
+    "Salva aí pra não perder 📌",
+]
+
+CHAMADA_LINK = ["🛒 Compre aqui:", "👉 Garanta o seu:", "🔗 Link da oferta:", "🛍️ Aproveite aqui:"]
+
+# categoria: (palavras-chave, emoji, frases de gancho)
+CATEGORIAS = [
+    ("notebook", ("notebook", "laptop", "macbook", "chromebook"), "💻", [
+        "Notebook novo pra trabalhar, estudar e maratonar sem travar!",
+        "Hora de aposentar o notebook velho, olha esse preço!",
+        "Desempenho de sobra pro dia a dia num preço que cabe no bolso.",
+    ]),
+    ("monitor", ("monitor",), "🖥️", [
+        "Upgrade no setup: mais tela, mais conforto e mais produtividade!",
+        "Monitor bom e barato pra jogar, trabalhar e assistir.",
+        "Seu setup merece essa tela nova!",
+    ]),
+    ("tv", ("smart tv", " tv ", "televis", "tv 4k", "qled", "oled"), "📺", [
+        "Cinema em casa sem gastar uma fortuna!",
+        "Imagem top pra assistir filmes, séries e o futebol!",
+        "TV nova pra sala com preço de ocasião.",
+    ]),
+    ("audio", ("fone", "headset", "headphone", "earbud", "caixa de som", "soundbar", "jbl", "airpods"), "🎧", [
+        "Som de qualidade pra curtir música, jogos e chamadas!",
+        "Áudio caprichado sem pesar no bolso.",
+        "Pra quem não abre mão de um som de respeito!",
+    ]),
+    ("celular", ("smartphone", "celular", "iphone", "galaxy", "redmi", "xiaomi", "motorola", "moto g"), "📱", [
+        "Celular novo com preço que faz sentido!",
+        "Troca de celular agora com esse precinho!",
+        "Câmera, bateria e desempenho num preço camarada.",
+    ]),
+    ("hardware", ("placa de v", "rtx", "radeon", "geforce", "processador", "ryzen", "intel core",
+                  "ssd", "nvme", "memória ram", "memoria ram", "ddr4", "ddr5", "fonte ", "gabinete",
+                  "placa mãe", "placa-mãe", "water cooler"), "🧩", [
+        "Upgrade no PC com preço de respeito!",
+        "Bora turbinar esse PC? Preço excelente!",
+        "Peça boa pra montar ou melhorar o setup.",
+    ]),
+    ("periferico", ("teclado", "mouse", "mousepad", "webcam", "microfone", "controle", "joystick"), "⌨️", [
+        "Periférico bom faz toda diferença no dia a dia!",
+        "Setup mais completo gastando pouco.",
+        "Pra jogar e trabalhar com mais conforto!",
+    ]),
+    ("games", ("playstation", "ps5", "ps4", "xbox", "nintendo", "switch", "jogo ", "game"), "🎮", [
+        "Gamer que é gamer não deixa passar essa!",
+        "Diversão garantida com esse preço!",
+        "Bora jogar gastando menos!",
+    ]),
+    ("ferramenta", ("esmerilhadeira", "furadeira", "parafusadeira", "serra", "lixadeira", "bosch",
+                    "makita", "dewalt", "black+decker", "chave de", "jogo de chaves", "alicate",
+                    "compressor", "lavadora de alta"), "🛠️", [
+        "Ferramenta boa pra obra, reforma e consertos de casa!",
+        "Pra quem gosta de fazer tudo por conta própria!",
+        "Qualidade profissional num preço que compensa.",
+    ]),
+    ("cozinha", ("air fryer", "fritadeira", "panela", "liquidificador", "cafeteira", "micro-ondas",
+                 "microondas", "batedeira", "mixer", "geladeira", "fogão", "cooktop", "processador de alimentos"), "🍳", [
+        "Cozinha mais prática com esse preço!",
+        "Facilita a vida na cozinha e ainda economiza!",
+        "Pra cozinhar melhor gastando menos.",
+    ]),
+    ("casa", ("aspirador", "robô", "ventilador", "ar condicionado", "colchão", "travesseiro",
+              "lâmpada", "lampada", "cadeira", "mesa", "organizador", "jogo de cama"), "🏠", [
+        "Mais conforto pra sua casa num preço ótimo!",
+        "Casa arrumada e confortável gastando pouco.",
+        "Achado bom pra deixar a casa do seu jeito!",
+    ]),
+    ("suplemento", ("creatina", "whey", "proteína", "proteina", "pré-treino", "pre-treino", "vitamina",
+                    "colágeno", "colageno"), "💪", [
+        "Bora focar no treino gastando menos!",
+        "Suplemento com preço de academia que vale a pena!",
+        "Shape em dia e bolso feliz!",
+    ]),
+    ("beleza", ("perfume", "body splash", "shampoo", "hidratante", "maquiagem", "protetor solar",
+                "secador", "chapinha", "barbeador"), "✨", [
+        "Autocuidado com preço camarada!",
+        "Pra ficar ainda mais bonito(a) gastando pouco!",
+        "Mimo pra você com desconto de verdade.",
+    ]),
+]
+GENERICO = ("geral", (), "🛍️", [
+    "Achado com preço muito bom, vale conferir!",
+    "Promoção boa demais pra deixar passar!",
+    "Preço excelente, aproveita enquanto dura!",
+])
+
+# Destaques técnicos tirados do nome do produto
+ESPECIFICACOES = [
+    (r"\b(core\s?i[3579](?:[- ]\d{3,5}\w*)?|ryzen\s?[3579](?:\s?\d{4}\w*)?|apple\s?m[1-4]\w*)\b", "Processador {0}"),
+    (r"\b(\d{2,3})\s?hz\b", "Taxa de atualização de {0}Hz"),
+    (r"\b(\d{2})(?:\"|''|”|\s?pol(?:egadas)?\b)", "Tela de {0} polegadas"),
+    (r"\b(4k|8k|full hd|fhd|qhd|2k|uhd)\b", "Resolução {0}"),
+    (r"\b(\d{3,4})\s?w\b", "Potência de {0}W"),
+    (r"\b(\d{1,2}(?:[.,]\d)?)\s?l(?:itros)?\b", "Capacidade de {0} litros"),
+    (r"\b(rgb)\b", "Iluminação RGB"),
+    (r"\b(bluetooth(?:\s?\d(?:\.\d)?)?)\b", "Conexão {0}"),
+    (r"\b(wi-?fi\s?\d?)\b", "Conexão {0}"),
+    (r"\b(\d{4,5})\s?mah\b", "Bateria de {0}mAh"),
+    (r"\b(\d{2,3})\s?mp\b", "Câmera de {0}MP"),
+    (r"\b(freesync|g-?sync)\b", "Tecnologia {0}"),
+    (r"\b(sem fio|wireless)\b", "Sem fio"),
+    (r"\b(\d{1,2}(?:[.,]\d)?)\s?kg\b", "{0}kg"),
+]
+_GB_SSD = re.compile(r"\b(\d{3,4}|[12])\s?(gb|tb)\s?(?:de\s)?(ssd|nvme|hd|emmc)\b", re.I)
+_GB_RAM = re.compile(r"\b(\d{1,2})\s?gb\b(?!\s?(?:de\s)?(?:ssd|nvme|hd|emmc))(?:\s?(?:de\s)?(?:ram|ddr\d))?", re.I)
+
+
+def categoria(titulo):
+    t = f" {titulo.lower()} "
+    for nome, chaves, emoji, frases in CATEGORIAS:
+        if any(c in t for c in chaves):
+            return nome, emoji, frases
+    return GENERICO[0], GENERICO[2], GENERICO[3]
+
+
+def destaques(titulo, maximo=3):
+    t = titulo
+    itens = []
+    m = _GB_RAM.search(t)
+    if m and int(m.group(1)) <= 64:
+        itens.append(f"Memória de {m.group(1)}GB")
+    m = _GB_SSD.search(t)
+    if m:
+        itens.append(f"Armazenamento de {m.group(1)}{m.group(2).upper()} {m.group(3).upper()}")
+    for padrao, modelo in ESPECIFICACOES:
+        m = re.search(padrao, t, re.I)
+        if m:
+            valor = m.group(1).strip()
+            if modelo.startswith(("Resolução", "Conexão", "Tecnologia")):
+                valor = valor.upper() if len(valor) <= 4 else valor[0].upper() + valor[1:]
+            elif modelo.startswith("Processador"):
+                valor = valor[0].upper() + valor[1:]
+            item = modelo.format(valor)
+            if item not in itens:
+                itens.append(item)
+        if len(itens) >= maximo:
+            break
+    return itens[:maximo]
+
+
+def nome_curto(titulo, limite=75):
+    """'Monitor Samsung 32" FHD,75 Hz,Freesync, HDMI' -> 'Monitor Samsung 32" FHD'"""
+    t = re.sub(r"[@#]\w+", "", titulo)
+    t = re.sub(r"\s*[|•–]\s*R\$.*$", "", t)
+    t = re.sub(r"\s{2,}", " ", t).strip(" -|•:,")
+    partes = re.split(r"\s*[,|]\s*|\s+-\s+", t)
+    curto = partes[0]
+    if len(curto) < 25 and len(partes) > 1:
+        curto = f"{curto} {partes[1]}"
+    if len(curto) > limite:
+        curto = curto[:limite].rsplit(" ", 1)[0] + "…"
+    return curto
+
+
+def _valor(preco):
+    try:
+        return float(re.sub(r"[^\d,]", "", preco).replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+def desconto(preco, preco_antigo):
+    if preco_antigo and preco and _valor(preco_antigo) > _valor(preco) > 0:
+        return round(100 - _valor(preco) / _valor(preco_antigo) * 100)
+    return 0
+
+
+def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
+    """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
+    e = html.escape
+    _, emoji, frases = categoria(titulo)
+    linhas = [f"<b>{rng.choice(CHAMADAS)}</b>", "", f"{emoji} <b>{e(nome_curto(titulo))}</b>", ""]
+    linhas.append(f"<i>{rng.choice(frases)}</i>")
+
+    itens = destaques(titulo)
+    if itens:
+        linhas.append("")
+        linhas += [f"✅ {e(i)}" for i in itens]
+
+    linhas.append("")
+    pct = desconto(preco, preco_antigo)
+    if pct:
+        linhas.append(f"❌ De <s>{e(preco_antigo)}</s>")
+        linhas.append(f"💸 Por apenas <b>{e(preco)}</b>  🔻{pct}% OFF")
+    elif preco:
+        linhas.append(f"💸 Por apenas <b>{e(preco)}</b>")
+    if cupom == "*":
+        linhas.append("🎟️ Ative o cupom na página do produto")
+    elif cupom:
+        linhas.append(f"🎟️ Use o cupom: <code>{e(cupom)}</code>")
+    linhas.append(f"🏬 Vendido na {e(loja)}")
+
+    linhas += ["", rng.choice(CHAMADA_LINK), f"<a href=\"{e(link, quote=True)}\">{e(link)}</a>", ""]
+    convite = rng.choice(CONVITES)
+    linhas += [rng.choice(FECHAMENTOS), convite, "", ASSINATURA]
+
+    # Legenda de foto no Telegram: no máximo 1024 caracteres visíveis
+    def tamanho():
+        return len(html.unescape(re.sub(r"<[^>]+>", "", "\n".join(linhas))))
+
+    if tamanho() > LIMITE:
+        linhas.remove(convite)
+    while tamanho() > LIMITE and any(l.startswith("✅") for l in linhas):
+        linhas.remove(next(l for l in reversed(linhas) if l.startswith("✅")))
+    return "\n".join(linhas)

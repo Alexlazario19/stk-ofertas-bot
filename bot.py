@@ -120,18 +120,16 @@ def processar(teste=False):
                         banco.marcar(oferta.id, "falhou")
                     continue
 
-            # Título e foto vêm da própria loja quando possível
-            titulo, imagem = oferta.titulo, oferta.imagem
+            # Foto oficial do produto, baixada da própria loja
+            titulo, imagem = oferta.titulo, None
             if loja and url_limpa:
-                titulo_loja, imagem_loja = lojas.dados_produto(loja, url_limpa)
-                titulo = titulo_loja or titulo
-                imagem = imagem_loja or imagem
+                imagem = lojas.foto_produto(loja, url_limpa)
 
             texto = telegram_api.montar_mensagem(
                 titulo, oferta.preco, nome_loja, link_final, oferta.preco_antigo, oferta.cupom
             )
             if teste:
-                print("\n" + "-" * 50 + f"\n{texto}\n(imagem: {imagem or 'prévia do link'})")
+                print("\n" + "-" * 50 + f"\n{texto}\n(foto: {f'{len(imagem)//1024} KB da loja' if imagem else 'prévia do link'})")
                 postadas += 1
                 continue
 

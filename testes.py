@@ -79,6 +79,20 @@ def testa_cupom():
     assert "Ative o cupom" in telegram_api.montar_mensagem("X", "R$ 1", "Amazon", "https://x", cupom="*")
 
 
+def testa_descricoes():
+    import random
+    import descricoes
+    assert descricoes.categoria("Notebook Acer Core i5")[0] == "notebook"
+    assert descricoes.categoria("Esmerilhadeira Bosch 710W")[0] == "ferramenta"
+    d = descricoes.destaques("Notebook Acer Aspire Go 15 Core i5 8GB 256GB SSD")
+    assert d == ["Memória de 8GB", "Armazenamento de 256GB SSD", "Processador Core i5"], d
+    link = "https://www.amazon.com.br/dp/B0F1DJCTFY?tag=alexlazario19-20"
+    m = descricoes.montar("Produto X " * 60, "R$ 10", "Amazon", link, rng=random.Random(1))
+    import html, re
+    assert len(html.unescape(re.sub(r"<[^>]+>", "", m))) <= 1024
+    assert link in m  # o link aparece escrito na descrição
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("testa_"):
