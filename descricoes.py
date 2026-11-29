@@ -219,7 +219,7 @@ ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "s.shopee.com.br", "shope.ee"
 
 def _link_curto(link):
     host = re.sub(r"^https?://", "", link).split("/")[0].lower()
-    return host in ENCURTADORES_OFICIAIS
+    return host in ENCURTADORES_OFICIAIS and len(link) <= 80
 
 
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):

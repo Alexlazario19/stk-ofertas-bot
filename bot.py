@@ -74,7 +74,10 @@ def _oferta_pronta(oferta, banco, teste):
     link = oferta.link_afiliado
     if oferta.loja == lojas.ALIEXPRESS and "s.click.aliexpress.com" not in link and oferta.link:
         # A busca às vezes devolve o link longo: converte para o link curto oficial
-        link = lojas.link_aliexpress(oferta.link) or link
+        curto = lojas.link_aliexpress(oferta.link)
+        if curto:
+            link = curto
+        log.info("AliExpress: link %s (%d caracteres)", "curto" if "s.click" in link else "longo", len(link))
     return oferta.chave, oferta.loja, link, oferta.imagem or None
 
 
