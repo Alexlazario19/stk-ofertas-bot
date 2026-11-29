@@ -264,8 +264,10 @@ def link_aliexpress(url_limpa):
 
 
 def buscar_aliexpress(palavra, quantidade=30):
-    """Produtos em alta do AliExpress para o Brasil, já com link de afiliado."""
-    resultado = chamar_ali("aliexpress.affiliate.hotproduct.query", {
+    """Produtos do AliExpress para o Brasil, já com link de afiliado.
+    Usa a busca padrão (liberada para todo app de afiliado) e, se a conta tiver
+    a "Advanced API", também a de produtos em alta."""
+    parametros = {
         "keywords": palavra,
         "page_no": "1",
         "page_size": str(quantidade),
@@ -273,11 +275,16 @@ def buscar_aliexpress(palavra, quantidade=30):
         "target_currency": "BRL",
         "target_language": "PT",
         "ship_to_country": "BR",
-    })
-    try:
-        return resultado["products"]["product"] or []
-    except (KeyError, TypeError):
-        return []
+    }
+    for metodo in ("aliexpress.affiliate.product.query", "aliexpress.affiliate.hotproduct.query"):
+        resultado = chamar_ali(metodo, parametros)
+        try:
+            produtos = resultado["products"]["product"] or []
+        except (KeyError, TypeError):
+            produtos = []
+        if produtos:
+            return produtos
+    return []
 
 
 GERADORES = {AMAZON: link_amazon, SHOPEE: link_shopee, ALIEXPRESS: link_aliexpress}
