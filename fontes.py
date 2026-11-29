@@ -264,7 +264,17 @@ def ler_canal(canal):
         parc = _PARCELAS.search(texto)
         parcelas = ""
         if parc:
-            sem_juros = " sem juros" if parc.group(3) else ""
+            qtd = int(parc.group(1))
+            val_parcela = _valor_preco(parc.group(2))
+            total_parcelas = qtd * val_parcela
+            # Calcula se é sem juros: total das parcelas ≈ preço (tolerância de 1%)
+            preco_num = _valor_preco(preco) if preco else 0
+            if parc.group(3):
+                sem_juros = " sem juros"
+            elif preco_num > 0 and abs(total_parcelas - preco_num) / preco_num <= 0.01:
+                sem_juros = " sem juros"
+            else:
+                sem_juros = ""
             parcelas = f"{parc.group(1)}x {parc.group(2)}{sem_juros}"
         ofertas.append(
             Oferta(
