@@ -74,12 +74,14 @@ def _oferta_pronta(oferta, banco, teste):
             banco.marcar(oferta.id, "repetido")
         return None
     link = oferta.link_afiliado
-    if oferta.loja == lojas.ALIEXPRESS and "s.click.aliexpress.com" not in link and oferta.link:
-        # A busca às vezes devolve o link longo: converte para o link curto oficial
-        curto = lojas.link_aliexpress(oferta.link)
-        if curto:
+    if oferta.loja == lojas.ALIEXPRESS and len(link) > 60:
+        # A busca devolve um link de rastreio longo (s.click.../s/...): pede o
+        # link curto oficial (s.click.aliexpress.com/e/_xxx) para o produto
+        produto = oferta.link or f"https://www.aliexpress.com/item/{oferta.chave.split(':')[-1]}.html"
+        curto = lojas.link_aliexpress(produto)
+        if curto and len(curto) <= 60:
             link = curto
-        log.info("AliExpress: link %s (%d caracteres)", "curto" if "s.click" in link else "longo", len(link))
+        log.info("AliExpress: link %s (%d caracteres)", "curto" if len(link) <= 60 else "longo", len(link))
     return oferta.chave, oferta.loja, link, oferta.imagem or None
 
 

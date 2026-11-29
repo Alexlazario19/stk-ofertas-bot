@@ -291,12 +291,16 @@ def chamar_ali(metodo, extra):
 
 
 def link_aliexpress(url_limpa):
+    """Link de afiliado curto oficial (s.click.aliexpress.com/e/_xxx)."""
     resultado = chamar_ali("aliexpress.affiliate.link.generate",
                            {"promotion_link_type": "0", "source_values": url_limpa})
     try:
-        return resultado["promotion_links"]["promotion_link"][0]["promotion_link"]
+        links = resultado["promotion_links"]["promotion_link"]
+        link = links[0]["promotion_link"]
     except (KeyError, IndexError, TypeError):
+        log.warning("AliExpress não gerou link curto para %s: %s", url_limpa, str(resultado)[:200])
         return None
+    return link
 
 
 def buscar_aliexpress(palavra, quantidade=30):
