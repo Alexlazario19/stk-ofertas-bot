@@ -9,7 +9,7 @@ import config
 log = logging.getLogger("marca")
 
 OPACIDADE = 0.35  # 0 = invisível, 1 = sólida
-TAMANHO = 0.22    # largura da marca em relação à foto
+TAMANHO = 0.14    # largura da marca em relação à foto
 MARGEM = 0.03     # distância da borda em relação à foto
 
 _logo = None
@@ -69,7 +69,10 @@ def aplicar(imagem):
             foto = foto.resize((600, int(foto.height * fator)), Image.LANCZOS)
 
         lado = int(min(foto.size) * TAMANHO)
-        marca = _circulo(logo).resize((lado, lado), Image.LANCZOS)
+        # Logo em tons de cinza
+        cinza = logo.convert("L").convert("RGBA")
+        cinza.putalpha(logo.getchannel("A"))
+        marca = _circulo(cinza).resize((lado, lado), Image.LANCZOS)
         alfa = marca.getchannel("A").point(lambda a: int(a * OPACIDADE))
         marca.putalpha(alfa)
 
