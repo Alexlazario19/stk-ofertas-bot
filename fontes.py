@@ -238,6 +238,7 @@ TEMAS_ALIEXPRESS = [
     "câmera de segurança wifi", "ssd nvme", "kit chaves de precisão", "suporte celular carro",
     "cabo usb c", "tv box", "controle bluetooth", "aspirador portátil", "microfone usb",
     "webcam full hd", "hub usb c", "fita led rgb", "roteador wifi", "tablet", "mini projetor",
+    "cadeira gamer", "placa de vídeo", "gpu", "suporte monitor",
 ]
 
 

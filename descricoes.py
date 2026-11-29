@@ -90,6 +90,14 @@ CATEGORIAS = [
         "Setup mais completo gastando pouco.",
         "Pra jogar e trabalhar com mais conforto!",
     ]),
+    ("setup", ("cadeira gamer", "cadeira ergon", "cadeira escritório", "cadeira escritorio",
+               "cadeira de escritório", "cadeira de escritorio", "cadeira reclinável", "cadeira reclinavel",
+               "suporte monitor", "suporte notebook", "mesa gamer", "mesa para computador",
+               "mesa de escritório", "mesa de escritorio"), "🪑", [
+        "Setup completo pra jogar e trabalhar com conforto!",
+        "Cadeira boa é investimento na saúde e produtividade!",
+        "Seu cantinho gamer merece esse upgrade!",
+    ]),
     ("games", ("playstation", "ps5", "ps4", "xbox", "nintendo", "switch", "jogo para", "jogo ps", "jogo xbox", "game"), "🎮", [
         "Gamer que é gamer não deixa passar essa!",
         "Diversão garantida com esse preço!",
@@ -157,7 +165,7 @@ _GB_RAM = re.compile(r"\b(\d{1,2})\s?gb\b(?!\s?(?:de\s)?(?:ssd|nvme|hd|emmc))(?:
 # Categorias que contam como "eletrônicos e parecidos"
 # (cozinha e ferramenta só contam quando são elétricas: ver ELETRONICOS_EXTRA)
 CATEGORIAS_ELETRONICAS = {"notebook", "monitor", "tv", "audio", "celular", "hardware",
-                          "periferico", "games"}
+                          "periferico", "games", "setup"}
 ELETRONICOS_EXTRA = (
     "carregador", "cabo usb", "usb-c", "usb c", "power bank", "powerbank", "smartwatch",
     "relógio inteligente", "relogio inteligente", "smartband", "smart band", "câmera", "camera",
@@ -167,6 +175,9 @@ ELETRONICOS_EXTRA = (
     "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
     "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
     "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
+    "cadeira gamer", "cadeira ergon", "cadeira escritório", "cadeira escritorio",
+    "cadeira reclinável", "cadeira reclinavel", "mesa gamer",
+    "gpu", "placa de vídeo", "placa de video",
     "painel solar", "placa solar", "energia solar", "inversor", "bateria", "pilha recarregável",
     # eletroportáteis e eletrodomésticos
     "air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica", "liquidificador",

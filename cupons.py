@@ -31,7 +31,7 @@ class Cupom:
 
 
 # Pedaços de nomes de canais/lojas: cupons com eles são exclusivos (ex: NERD1, LIBRETX56XB)
-_EXCLUSIVOS = ("NERD", "ROCK", "RKM", "LIBRE", "PEPE", "LINKS", "PROMOTOP", "GPU", "KABUM")
+_EXCLUSIVOS = ("NERD", "ROCK", "RKM", "LIBRE", "PEPE", "LINKS", "PROMOTOP", "GPU", "KABUM", "LINKSBR")
 
 
 def _valido(codigo):
