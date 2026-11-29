@@ -245,6 +245,10 @@ ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "a.aliexpress.com", "s.shopee
                          "tinyurl.com", "is.gd")
 
 
+def eh_link_curto(link):
+    return _link_curto(link)
+
+
 def _link_curto(link):
     host = re.sub(r"^https?://", "", link).split("/")[0].lower()
     return host in ENCURTADORES_OFICIAIS and len(link) <= 80

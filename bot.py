@@ -166,7 +166,9 @@ def processar(teste=False):
 
             # Link que aparece escrito no post: encurtado (o original continua
             # sendo usado na prévia da loja)
-            link_visivel = link_final if len(link_final) <= 60 else lojas.encurtar(link_final, nome_loja)
+            # Só não encurta se já for um link curto oficial da loja (ex: s.click.aliexpress)
+            link_visivel = (link_final if descricoes.eh_link_curto(link_final)
+                            else lojas.encurtar(link_final, nome_loja))
             texto = telegram_api.montar_mensagem(
                 oferta.titulo, oferta.preco, nome_loja, link_visivel or link_final,
                 oferta.preco_antigo, oferta.cupom, oferta.preco_app,
