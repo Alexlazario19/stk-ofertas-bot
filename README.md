@@ -1,6 +1,6 @@
 # Bot do STK OFERTAS
 
-Bot que, a cada ~2,5 minutos (2 conferências a cada execução de 5 min), roda sozinho no **GitHub Actions** (grátis):
+Bot que, a cada ~1min40s (3 conferências a cada execução de 5 min), roda sozinho no **GitHub Actions** (grátis):
 
 1. lê as ofertas mais recentes de canais públicos de promoção do Telegram;
 2. descobre o produto por trás de cada link (inclusive encurtadores como `link.amazon` e `amzn.to`);

@@ -12,7 +12,7 @@ concurrency:
 jobs:
   rodar:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
 
@@ -32,8 +32,8 @@ jobs:
           restore-keys: ofertas-db-
 
       - name: Rodar o bot
-        # 2 rodadas por execução, com 2,5 min de intervalo: confere as fontes a cada ~2,5 min
-        run: python bot.py --repetir 2 --pausa 150
+        # 3 conferências por execução, com 100 s de intervalo: confere as fontes a cada ~1min40s
+        run: python bot.py --repetir 3 --pausa 100
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
