@@ -23,20 +23,6 @@ CHAMADAS = [
     "😱 OLHA ESSE PREÇO 😱",
 ]
 
-FECHAMENTOS = [
-    "⏳ Preço pode subir a qualquer momento, corre!",
-    "⏳ Oferta por tempo limitado, garante o seu!",
-    "⏳ Estoque voando, não deixa pra depois!",
-    "⏳ Esses preços somem rápido, aproveita!",
-]
-
-CONVITES = [
-    "Marca aquele amigo que tá precisando 👀",
-    "Manda pra quem tá procurando um desses 📲",
-    "Compartilha com a galera 🤝",
-    "Salva aí pra não perder 📌",
-]
-
 # Texto clicável do link: a ID de afiliado fica dentro do link, sem aparecer no post
 CHAMADA_LINK = [
     "👉 CLIQUE AQUI E GARANTA O SEU",
@@ -303,69 +289,74 @@ def _link_curto(link):
 
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app="",
            cupom_texto="", preco_cupom="", moedas=0, cupons_dia=(), prime=""):
-    """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
-    e = html.escape
-    _, emoji, frases = categoria(titulo)
-    linhas = [f"<b>{rng.choice(CHAMADAS)}</b>", "", f"{emoji} <b>{e(nome_curto(titulo))}</b>", ""]
-    linhas.append(f"<i>{rng.choice(frases)}</i>")
+    """Legenda completa do post — estilo limpo e direto (inspirado no Nerd Ofertas).
 
+    Formato:
+        ➡️ Nome do produto
+        ✅ R$ preço 😱😱
+        🏷 Cupom: CÓDIGO
+        🛒 link
+        🚀 STK OFERTAS
+    """
+    e = html.escape
+    _, emoji, _ = categoria(titulo)
+    linhas = [f"➡️ <b>{e(nome_curto(titulo))}</b>", ""]
+
+    # Destaques técnicos (specs do produto)
     itens = destaques(titulo)
     if itens:
+        linhas += [f"• {e(i)}" for i in itens]
         linhas.append("")
-        linhas += [f"✅ {e(i)}" for i in itens]
 
-    linhas.append("")
+    # Preço
     pct = desconto(preco, preco_antigo)
     if pct:
         linhas.append(f"❌ De <s>{e(preco_antigo)}</s>")
-        linhas.append(f"💸 Por apenas <code>{e(preco)}</code>  <b>🔻{pct}% OFF</b>")
+        linhas.append(f"✅ <code>{e(preco)}</code> 😱😱  <b>🔻{pct}% OFF</b>")
     elif preco:
-        linhas.append(f"💸 Por apenas <code>{e(preco)}</code>")
+        linhas.append(f"✅ <code>{e(preco)}</code> 😱😱")
     if preco_app:
         linhas.append(f"📱 No app: <code>{e(preco_app)}</code>")
+
+    # Cupons e moedas (AliExpress)
     if loja == "AliExpress":
         if moedas:
             linhas.append(f"🪙 + {moedas} moedas no app")
-        else:
-            linhas.append("🪙 Use suas moedas no app para descontar ainda mais")
         if cupons_dia and (not cupom or cupom == "*"):
             codigos = " ou ".join(f"<code>{e(c)}</code>" for c in cupons_dia)
-            linhas.append(f"🎟️ Cupons do dia: {codigos}")
+            linhas.append(f"🏷 Cupons: {codigos}")
             cupom = ""
     if cupom == "*":
-        linhas.append("🎟️ Ative o cupom na página do produto")
+        linhas.append("🏷 Ative o cupom na página")
     elif cupom and cupom_texto:
         final = f" → fica <code>{e(preco_cupom)}</code>" if preco_cupom else ""
-        linhas.append(f"🎟️ Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
+        linhas.append(f"🏷 Cupom: <code>{e(cupom)}</code> ({e(cupom_texto)}){final}")
     elif cupom:
-        linhas.append(f"🎟️ Use o cupom: <code>{e(cupom)}</code>")
-    linhas.append(f"🏬 Vendido na {e(loja)}")
+        linhas.append(f"🏷 Cupom: <code>{e(cupom)}</code>")
 
+    # Aviso de condições (Amazon)
+    if loja == "Amazon" and cupom:
+        linhas.append("⚠️ Válido para produtos vendidos e entregues pela Amazon")
+
+    # Link
     if _link_curto(link):
-        # Link curto oficial da loja (AliExpress/Shopee): aparece escrito no post
-        linhas += ["", f"<b>{rng.choice(CHAMADA_LINK_CURTO)}</b>", f"🔗 {e(link)}", ""]
+        linhas += ["", f"🛒 {e(link)}"]
     else:
-        # Link longo com a ID (Amazon): fica escondido atrás do texto clicável
-        linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">{rng.choice(CHAMADA_LINK)}</a></b>", ""]
-    convite = rng.choice(CONVITES)
-    linhas += [rng.choice(FECHAMENTOS), convite]
-    linha_prime = f"👑 Frete grátis com Prime (30 dias grátis): {e(prime)}" if prime else ""
-    if linha_prime:
-        linhas.append(linha_prime)
+        linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">🛒 COMPRAR AGORA</a></b>"]
+
+    # Prime
+    if prime:
+        linhas.append(f"👑 Teste Prime grátis: {e(prime)}")
+
+    # Rodapé
     linhas += ["", ASSINATURA]
 
     # Legenda de foto no Telegram: no máximo 1024 caracteres visíveis
     def tamanho():
-        # O Telegram conta em UTF-16 (emoji vale 2)
         visivel = html.unescape(re.sub(r"<[^>]+>", "", "\n".join(linhas)))
         return len(visivel.encode("utf-16-le")) // 2
 
-    if tamanho() > LIMITE and linha_prime:
-        linhas.remove(linha_prime)
-    if tamanho() > LIMITE:
-        linhas.remove(convite)
-    while tamanho() > LIMITE and any(l.startswith("✅") for l in linhas):
-        linhas.remove(next(l for l in reversed(linhas) if l.startswith("✅")))
-    if tamanho() > LIMITE:
-        linhas = [l for l in linhas if not l.startswith("<i>")]  # tira a frase de efeito
+    # Corta se ultrapassar o limite
+    while tamanho() > LIMITE and any(l.startswith("•") for l in linhas):
+        linhas.remove(next(l for l in reversed(linhas) if l.startswith("•")))
     return "\n".join(linhas)
