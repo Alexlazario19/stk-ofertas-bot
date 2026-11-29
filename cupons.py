@@ -30,9 +30,15 @@ class Cupom:
     minimo: str = ""  # "R$ 80"
 
 
+# Pedaços de nomes de canais/lojas: cupons com eles são exclusivos (ex: NERD1, LIBRETX56XB)
+_EXCLUSIVOS = ("NERD", "ROCK", "RKM", "LIBRE", "PEPE", "LINKS", "PROMOTOP", "GPU", "KABUM")
+
+
 def _valido(codigo):
-    # código de cupom: maiúsculas com pelo menos um número (AFFBF01, BLACKAE2, NERD1)
-    return codigo not in _PALAVRAS and any(c.isdigit() for c in codigo) and any(c.isalpha() for c in codigo)
+    # código de cupom: maiúsculas com pelo menos um número (AFFBF01, BLACKAE2)
+    if codigo in _PALAVRAS or any(p in codigo for p in _EXCLUSIVOS):
+        return False
+    return any(c.isdigit() for c in codigo) and any(c.isalpha() for c in codigo)
 
 
 def eh_aliexpress(texto, links=()):

@@ -189,6 +189,11 @@ def testa_cupons_validos():
     assert "+ 59 moedas" in m and "Cupons do dia" in m
 
 
+def testa_cupom_exclusivo():
+    import cupons
+    assert [c.codigo for c in cupons.extrair("Cupom: LIBRETX56XB ou AFFBF03")] == ["AFFBF03"]
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

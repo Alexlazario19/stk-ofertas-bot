@@ -8,6 +8,7 @@ Na VM, o agendador (cron) roda este arquivo a cada 10 minutos.
 """
 import fcntl
 import logging
+import re
 import sys
 import time
 
@@ -176,6 +177,12 @@ def processar(teste=False):
                 break
             if banco.ja_visto(oferta.id):
                 continue
+            # O mesmo produto às vezes aparece em anúncios diferentes com o mesmo nome
+            chave_nome = "nome:" + re.sub(r"[^a-z0-9]", "", oferta.titulo.lower())[:60]
+            if banco.produto_recente(chave_nome, dias=1):
+                if not teste:
+                    banco.marcar(oferta.id, "repetido")
+                continue
             if not oferta.link_afiliado and dos_canais >= config.MAX_POR_RODADA:
                 continue
             if config.LIMITE_TOTAL and postadas >= config.LIMITE_TOTAL:
@@ -236,6 +243,7 @@ def processar(teste=False):
                 discord_api.postar(texto, imagem)
             if telegram_api.postar(texto, imagem, link_final):
                 banco.marcar(oferta.id, "postado")
+                banco.marcar(chave_nome, "postado")
                 if chave:
                     banco.marcar(chave, "postado")
                 postadas += 1
