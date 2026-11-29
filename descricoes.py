@@ -258,10 +258,14 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
 
     # Legenda de foto no Telegram: no máximo 1024 caracteres visíveis
     def tamanho():
-        return len(html.unescape(re.sub(r"<[^>]+>", "", "\n".join(linhas))))
+        # O Telegram conta em UTF-16 (emoji vale 2)
+        visivel = html.unescape(re.sub(r"<[^>]+>", "", "\n".join(linhas)))
+        return len(visivel.encode("utf-16-le")) // 2
 
     if tamanho() > LIMITE:
         linhas.remove(convite)
     while tamanho() > LIMITE and any(l.startswith("✅") for l in linhas):
         linhas.remove(next(l for l in reversed(linhas) if l.startswith("✅")))
+    if tamanho() > LIMITE:
+        linhas = [l for l in linhas if not l.startswith("<i>")]  # tira a frase de efeito
     return "\n".join(linhas)

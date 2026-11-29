@@ -71,7 +71,11 @@ def _oferta_pronta(oferta, banco, teste):
         if not teste:
             banco.marcar(oferta.id, "repetido")
         return None
-    return oferta.chave, oferta.loja, oferta.link_afiliado, oferta.imagem or None
+    link = oferta.link_afiliado
+    if oferta.loja == lojas.ALIEXPRESS and "s.click.aliexpress.com" not in link and oferta.link:
+        # A busca às vezes devolve o link longo: converte para o link curto oficial
+        link = lojas.link_aliexpress(oferta.link) or link
+    return oferta.chave, oferta.loja, link, oferta.imagem or None
 
 
 def _oferta_de_canal(oferta, banco, ml, teste):

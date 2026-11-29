@@ -102,6 +102,23 @@ def testa_titulo_canal():
     assert fontes._titulo(["Monitor LG 24 IPS 144Hz", "Corre!"]) == "Monitor LG 24 IPS 144Hz"
 
 
+def testa_legenda_longa():
+    import random, descricoes
+    link = "https://www.aliexpress.com/item/1005001.html?" + "x=1&" * 200
+    m = descricoes.montar("Pulseira para Apple Watch Series 10 11 46mm 42mm 9 7 8 5 SE " * 3, "R$ 10", "AliExpress", link, rng=random.Random(2))
+    assert len(html_visivel(m).encode("utf-16-le")) // 2 <= 1024
+
+
+def html_visivel(m):
+    import html, re
+    return html.unescape(re.sub(r"<[^>]+>", "", m))
+
+
+def testa_titulo_cupom():
+    import fontes
+    assert fontes._titulo(["15% OFF acima de R$ 100, limite R$ 30 OFF: ITAUPRIMEBF", "Kit 5 Potes de Vidro Hermético"]) == "Kit 5 Potes de Vidro Hermético"
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

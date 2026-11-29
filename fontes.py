@@ -125,6 +125,8 @@ def _titulo(linhas):
             continue
         if re.search(r"R\$|cupom|off\b|%", linha, re.I) and len(linha.split()) < 6:
             continue  # linha de preço/cupom
+        if re.search(r"\d+\s?%\s?off|R\$\s?\d+\s?off|\bcupo[mn]\b|acima de R\$", linha, re.I):
+            continue  # condição de cupom ("15% OFF acima de R$ 100")
         # tira emojis e símbolos do começo ("🔥🔥 Fone..." -> "Fone...")
         candidatas.append(re.sub(r"^[^\wÀ-ú]+", "", linha)[:150])
         if len(candidatas) == 3:
