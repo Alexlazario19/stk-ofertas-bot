@@ -1,0 +1,8 @@
+.env
+ml_sessao.json
+ml_erro.png
+ofertas.db
+bot.log
+.bot.lock
+.venv/
+__pycache__/

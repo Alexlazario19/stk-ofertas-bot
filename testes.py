@@ -1,0 +1,87 @@
+"""Testes rápidos, sem internet:  python testes.py"""
+import hashlib
+import hmac
+
+import lojas
+import telegram_api
+
+
+def testa_identificacao():
+    assert lojas.identificar_loja("https://www.amazon.com.br/dp/B0ABCDEFGH") == lojas.AMAZON
+    assert lojas.identificar_loja("https://amzn.to/3xyz") == lojas.AMAZON
+    assert lojas.identificar_loja("https://shopee.com.br/x-i.123.456") == lojas.SHOPEE
+    assert lojas.identificar_loja("https://pt.aliexpress.com/item/100500.html") == lojas.ALIEXPRESS
+    assert lojas.identificar_loja("https://produto.mercadolivre.com.br/MLB-1-x") == lojas.MERCADO_LIVRE
+    assert lojas.identificar_loja("https://www.magazineluiza.com.br/x") is None
+    assert lojas.identificar_loja("https://fakeamazon.com.br/dp/B0ABCDEFGH") is None
+
+
+def testa_limpeza():
+    u = lojas.limpar_url(lojas.AMAZON, "https://www.amazon.com.br/Produto/dp/b0abcdefgh/ref=x?tag=outro-20")
+    assert u == "https://www.amazon.com.br/dp/B0ABCDEFGH", u
+    assert lojas.limpar_url(lojas.AMAZON, "https://www.amazon.com.br/s?k=fone") is None
+    u = lojas.limpar_url(lojas.SHOPEE, "https://shopee.com.br/Fone-i.111.222?sp_atk=abc")
+    assert u == "https://shopee.com.br/Fone-i.111.222", u
+    u = lojas.limpar_url(lojas.ALIEXPRESS, "https://pt.aliexpress.com/item/1005004757833857.html?aff=x")
+    assert u == "https://pt.aliexpress.com/item/1005004757833857.html", u
+    u = lojas.limpar_url(
+        lojas.MERCADO_LIVRE,
+        "https://produto.mercadolivre.com.br/MLB-123456-fone-_JM?matt_tool=999&matt_word=outro#pos",
+    )
+    assert u == "https://produto.mercadolivre.com.br/MLB-123456-fone-_JM", u
+    assert lojas.limpar_url(lojas.MERCADO_LIVRE, "https://www.mercadolivre.com.br/ofertas") is None
+
+
+def testa_chave():
+    a = lojas.chave_produto(lojas.MERCADO_LIVRE, "https://produto.mercadolivre.com.br/MLB-123-x")
+    b = lojas.chave_produto(lojas.MERCADO_LIVRE, "https://www.mercadolivre.com.br/p/MLB123")
+    assert a == b == "Mercado Livre:MLB123", (a, b)
+
+
+def testa_assinaturas():
+    esperado = hashlib.sha256(b"1231700000000{\"q\":1}seg").hexdigest()
+    assert lojas.assinatura_shopee("123", 1700000000, '{"q":1}', "seg") == esperado
+    params = {"b": "2", "a": "1"}
+    esperado = hmac.new(b"seg", b"a1b2", hashlib.sha256).hexdigest().upper()
+    assert lojas.assinatura_ali(params, "seg") == esperado
+
+
+def testa_amazon():
+    import config
+    config.AMAZON_TAG = "meucanal-20"
+    assert lojas.link_amazon("https://www.amazon.com.br/dp/B0ABCDEFGH") == \
+        "https://www.amazon.com.br/dp/B0ABCDEFGH?tag=meucanal-20"
+
+
+def testa_mensagem():
+    m = telegram_api.montar_mensagem("Fone <JBL> & cia", "R$ 99,90", "Amazon", "https://x.com/?a=1&b=2")
+    assert "&lt;JBL&gt; &amp; cia" in m and "R$ 99,90" in m and "a=1&amp;b=2" in m
+
+
+def testa_encurtadores():
+    assert lojas.identificar_loja("https://link.amazon/B0hMuE6kj") == lojas.AMAZON
+    assert lojas.identificar_loja("https://meli.la/2N3uYkF") == lojas.MERCADO_LIVRE
+    assert lojas.identificar_loja("https://s.shopee.com.br/1Lhh") == lojas.SHOPEE
+    assert lojas.limpar_url(lojas.AMAZON, "https://link.amazon/B0hMuE6kj") is None  # precisa resolver
+
+
+def testa_titulo_e_formato():
+    t = telegram_api.limpar_titulo("Fone JBL Tune 520BT @nerdofertas #promo | R$ 199,90")
+    assert t == "Fone JBL Tune 520BT", t
+    m = telegram_api.montar_mensagem("Fone", "R$ 150,00", "Amazon", "https://x", "R$ 200,00", "NERD10")
+    assert "25% OFF" in m and "NERD10" in m and "STK OFERTAS" in m and "<s>R$ 200,00</s>" in m
+
+
+def testa_cupom():
+    import fontes
+    assert fontes._CUPOM.search("Use o cupom: NERD10 no carrinho").group(1) == "NERD10"
+    assert fontes._CUPOM.search("cupom de desconto disponivel") is None
+    assert "Ative o cupom" in telegram_api.montar_mensagem("X", "R$ 1", "Amazon", "https://x", cupom="*")
+
+
+if __name__ == "__main__":
+    for nome, f in list(globals().items()):
+        if nome.startswith("testa_"):
+            f()
+            print("ok ", nome)
+    print("Todos os testes passaram.")

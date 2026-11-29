@@ -1,0 +1,205 @@
+"""Lê os feeds RSS e transforma cada item em uma Oferta."""
+import calendar
+import html
+import logging
+import re
+import time
+from dataclasses import dataclass
+
+import feedparser
+import requests
+
+import config
+
+log = logging.getLogger("fontes")
+
+# Ignora ofertas mais velhas que isso (provavelmente já acabaram)
+IDADE_MAXIMA_HORAS = 6
+
+_PRECO = re.compile(r"R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?")
+_IMG = re.compile(r"<img[^>]+src=[\"']([^\"']+)", re.I)
+_TAGS = re.compile(r"<[^>]+>")
+
+
+@dataclass
+class Oferta:
+    id: str
+    titulo: str
+    link: str
+    preco: str = ""
+    imagem: str = ""
+    preco_antigo: str = ""
+    cupom: str = ""
+
+
+def _texto(valor):
+    return html.unescape(_TAGS.sub(" ", valor or "")).strip()
+
+
+def _imagem(item):
+    for campo in ("media_content", "media_thumbnail"):
+        for m in item.get(campo) or []:
+            if m.get("url"):
+                return m["url"]
+    for enc in item.get("enclosures") or []:
+        if (enc.get("type") or "").startswith("image") and enc.get("href"):
+            return enc["href"]
+    for campo in ("summary", "description"):
+        achado = _IMG.search(item.get(campo) or "")
+        if achado:
+            return html.unescape(achado.group(1))
+    return ""
+
+
+def _recente(item):
+    data = item.get("published_parsed") or item.get("updated_parsed")
+    if not data:
+        return True
+    idade = time.time() - calendar.timegm(data)
+    return idade < IDADE_MAXIMA_HORAS * 3600
+
+
+def ler_feed(url):
+    try:
+        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=25)
+        r.raise_for_status()
+    except requests.RequestException as e:
+        log.warning("Feed indisponível %s: %s", url, e)
+        return []
+    feed = feedparser.parse(r.content)
+    ofertas = []
+    for item in feed.entries:
+        if not item.get("link") or not _recente(item):
+            continue
+        titulo = _texto(item.get("title"))
+        preco = _PRECO.search(titulo) or _PRECO.search(_texto(item.get("summary")))
+        ofertas.append(
+            Oferta(
+                id=item.get("id") or item.get("guid") or item["link"],
+                titulo=titulo,
+                link=item["link"],
+                preco=preco.group(0) if preco else "",
+                imagem=_imagem(item),
+            )
+        )
+    log.info("%d ofertas recentes em %s", len(ofertas), url)
+    return ofertas
+
+
+# ----------------------------------------------------------------------------
+# Canais públicos do Telegram (página https://t.me/s/<canal>)
+# ----------------------------------------------------------------------------
+_POST = re.compile(r'data-post="([^"]+)"')
+_TEXTO_MSG = re.compile(
+    r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', re.S
+)
+_DATA = re.compile(r'<time[^>]+datetime="([^"]+)"')
+_HREF = re.compile(r'href="([^"]+)"')
+_PRECO_POR = re.compile(r"por\s*:?\s*(?:apenas\s*)?(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)", re.I)
+# Preço antigo: "De R$ 200" ou "R$ 1.049 por R$ 879"
+_PRECO_DE = re.compile(
+    r"\bde\s*:?\s*(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)"
+    r"|(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*por\b",
+    re.I,
+)
+# Código de cupom em MAIÚSCULAS logo depois da palavra "cupom" (ex: "Cupom: NERD10")
+_CUPOM = re.compile(r"(?i:cupo[mn])\s*:?\s*([A-Z0-9][A-Z0-9_-]{3,19})\b")
+
+
+def _linhas(html_msg):
+    texto = re.sub(r"<br\s*/?>", "\n", html_msg)
+    texto = html.unescape(_TAGS.sub("", texto))
+    return [l.strip() for l in texto.splitlines() if l.strip()]
+
+
+def _titulo(linhas):
+    for linha in linhas:
+        if "http" in linha or len(re.findall(r"[A-Za-zÀ-ú]", linha)) < 4:
+            continue
+        # tira emojis e símbolos do começo ("🔥🔥 Fone..." -> "Fone...")
+        return re.sub(r"^[^\wÀ-ú]+", "", linha)[:150]
+    return ""
+
+
+def _escolher_link(hrefs):
+    from lojas import identificar_loja
+
+    externos = [
+        html.unescape(h) for h in hrefs
+        if h.startswith("http") and "t.me/" not in h and "telegram." not in h
+    ]
+    for h in externos:
+        if identificar_loja(h):
+            return h
+    return externos[0] if externos else ""
+
+
+def _antigo(achado, preco):
+    if not achado:
+        return ""
+    valor = achado.group(1) or achado.group(2)
+    return valor if valor != preco else ""
+
+
+def ler_canal(canal):
+    canal = canal.strip().lstrip("@").replace("https://t.me/", "").strip("/")
+    url = f"https://t.me/s/{canal}"
+    try:
+        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=25)
+        r.raise_for_status()
+    except requests.RequestException as e:
+        log.warning("Uma das fontes está indisponível: %s", type(e).__name__)
+        return []
+    pagina = r.text
+    marcas = list(_POST.finditer(pagina))
+    ofertas = []
+    for i, m in enumerate(marcas):
+        bloco = pagina[m.start(): marcas[i + 1].start() if i + 1 < len(marcas) else len(pagina)]
+        data = _DATA.search(bloco)
+        if data:
+            try:
+                # o Telegram informa o horário em UTC
+                quando = calendar.timegm(time.strptime(data.group(1)[:19], "%Y-%m-%dT%H:%M:%S"))
+                if time.time() - quando > IDADE_MAXIMA_HORAS * 3600:
+                    continue
+            except ValueError:
+                pass
+        texto_html = _TEXTO_MSG.search(bloco)
+        if not texto_html:
+            continue
+        linhas = _linhas(texto_html.group(1))
+        link = _escolher_link(_HREF.findall(texto_html.group(1)))
+        titulo = _titulo(linhas)
+        if not link or not titulo:
+            continue
+        texto = "\n".join(linhas)
+        preco = _PRECO_POR.search(texto)
+        preco = preco.group(1) if preco else (_PRECO.search(texto).group(0) if _PRECO.search(texto) else "")
+        antigo = _PRECO_DE.search(texto)
+        cupom = _CUPOM.search(texto)
+        ofertas.append(
+            Oferta(
+                id=f"tg:{m.group(1)}",
+                titulo=titulo,
+                link=link,
+                preco=preco,
+                # A foto do canal de origem NÃO é usada (pode ter a marca deles)
+                imagem="",
+                preco_antigo=_antigo(antigo, preco),
+                # "*" = o preço depende de cupom, mas o canal não disse qual
+                cupom=cupom.group(1).upper() if cupom
+                else ("*" if re.search(r"com\s+cupo|aplique o cupo|ative o cupo", texto, re.I) else ""),
+            )
+        )
+    ofertas.reverse()  # mais novas primeiro
+    log.info("%d ofertas recentes em uma das fontes", len(ofertas))
+    return ofertas
+
+
+def coletar():
+    todas = []
+    for canal in config.CANAIS_FONTE:
+        todas.extend(ler_canal(canal))
+    for url in config.FEEDS:
+        todas.extend(ler_feed(url))
+    return todas

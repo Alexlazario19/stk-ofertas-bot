@@ -1,0 +1,71 @@
+# Bot do STK OFERTAS
+
+Bot que, a cada ~10 minutos, roda sozinho no **GitHub Actions** (grátis):
+
+1. lê as ofertas mais recentes de canais públicos de promoção do Telegram;
+2. descobre o produto por trás de cada link (inclusive encurtadores como `link.amazon` e `amzn.to`);
+3. troca o link pelo **seu link de afiliado**;
+4. reescreve a oferta no estilo do STK OFERTAS (chamada, título limpo, preço, desconto, cupom e assinatura própria) e posta no canal;
+5. não repete ofertas e te avisa no privado do Telegram se algo der errado.
+
+Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cadastrar as credenciais (veja abaixo). O Mercado Livre fica desligado no GitHub, porque precisa de navegador logado (veja `login_ml.py` para rodar no seu PC).
+
+---
+
+## Configuração (Settings → Secrets and variables → Actions)
+
+### Secrets (aba "Secrets")
+
+| Nome | O que é |
+|---|---|
+| `TELEGRAM_TOKEN` | Token do bot (conversa com o @BotFather) |
+| `TELEGRAM_CANAL` | ID do canal (`-1006073997413`) |
+| `TELEGRAM_ADMIN_ID` | Seu ID, para receber avisos de erro |
+| `AMAZON_TAG` | Sua tag da Amazon (ex: `alexlazario19-20`) |
+| `CANAIS_FONTE` | Canais públicos de onde puxar ofertas, separados por vírgula (ex: `canalA,canalB`) |
+| `SHOPEE_APP_ID`, `SHOPEE_SECRET` | Opcional: Open API de afiliados da Shopee |
+| `ALI_APP_KEY`, `ALI_APP_SECRET`, `ALI_TRACKING_ID` | Opcional: API de afiliados da AliExpress |
+
+### Variables (aba "Variables"), todas opcionais
+
+| Nome | O que faz | Padrão |
+|---|---|---|
+| `MAX_POR_RODADA` | Quantas ofertas no máximo por rodada | 3 |
+| `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
+
+## Como usar
+
+- **Rodar agora**: aba **Actions** → "Bot de ofertas" → **Run workflow**.
+- **Ver o que aconteceu**: aba **Actions** → clique na rodada → "rodar" → "Rodar o bot".
+- **Pausar o bot**: aba **Actions** → "Bot de ofertas" → menu `...` → **Disable workflow**.
+- **Adicionar/remover canais de origem**: edite o secret `CANAIS_FONTE`.
+
+## Avisos importantes
+
+- O GitHub pode atrasar as rodadas agendadas alguns minutos em horários de pico. É normal.
+- Em repositórios públicos, o GitHub **desliga o agendamento depois de 60 dias sem nenhuma alteração no repositório**. Ele manda um e-mail antes. Basta clicar em "Enable workflow" na aba Actions (ou fazer qualquer alteração no repositório).
+- Os registros das rodadas são públicos, mas não mostram token, tag nem os canais de origem.
+- O bot não usa as fotos dos canais de origem. Ele tenta pegar a foto e o título na própria Amazon e, se a Amazon bloquear, usa a prévia do link do produto.
+
+## Rodar no seu computador (opcional)
+
+```
+pip install -r requirements.txt
+cp .env.example .env     # e preencha
+python bot.py --verificar
+python bot.py --teste     # simula sem postar
+python bot.py
+```
+
+## Arquivos
+
+| Arquivo | Função |
+|---|---|
+| `bot.py` | Rodada principal |
+| `fontes.py` | Lê os canais do Telegram (e feeds RSS, se houver) |
+| `lojas.py` | Reconhece a loja e gera os links de afiliado |
+| `telegram_api.py` | Formato das mensagens e envio |
+| `banco.py` | Memória do que já foi postado |
+| `mercadolivre.py`, `login_ml.py` | Mercado Livre via navegador (só no seu PC) |
+| `.github/workflows/bot.yml` | Agendamento no GitHub |
+| `testes.py` | Testes (`python testes.py`) |

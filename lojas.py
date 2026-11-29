@@ -1,0 +1,240 @@
+"""Descobre de qual loja é cada link e gera o link de afiliado.
+
+Amazon, Shopee e AliExpress são resolvidas aqui.
+O Mercado Livre fica em mercadolivre.py, porque precisa do navegador.
+"""
+import hashlib
+import hmac
+import json
+import logging
+import re
+import time
+from urllib.parse import urlparse
+
+import requests
+
+import config
+
+log = logging.getLogger("lojas")
+
+AMAZON = "Amazon"
+SHOPEE = "Shopee"
+ALIEXPRESS = "AliExpress"
+MERCADO_LIVRE = "Mercado Livre"
+
+_DOMINIOS = [
+    (AMAZON, ("amazon.com.br", "amzn.to", "amzn.com", "link.amazon", "a.co")),
+    (SHOPEE, ("shopee.com.br", "shope.ee", "shp.ee")),
+    (ALIEXPRESS, ("aliexpress.com", "aliexpress.us", "a.co.aliexpress", "s.click.aliexpress.com")),
+    (MERCADO_LIVRE, ("mercadolivre.com.br", "mercadolivre.com", "mercadolibre.com", "meli.la")),
+]
+
+_LINK_DE_LOJA = re.compile(
+    r"https?://[^\s\"'<>]*(?:amazon\.com\.br|amzn\.to|link\.amazon|shopee\.com\.br|shope\.ee|"
+    r"aliexpress\.com|mercadolivre\.com(?:\.br)?|meli\.la)[^\s\"'<>]*",
+    re.I,
+)
+
+_sessao = requests.Session()
+_sessao.headers.update({"User-Agent": config.USER_AGENT, "Accept-Language": "pt-BR,pt;q=0.9"})
+
+
+# ----------------------------------------------------------------------------
+# Identificação e limpeza de links
+# ----------------------------------------------------------------------------
+def identificar_loja(url):
+    host = (urlparse(url).hostname or "").lower()
+    for loja, dominios in _DOMINIOS:
+        if any(host == d or host.endswith("." + d) for d in dominios):
+            return loja
+    return None
+
+
+def resolver_url(url, max_saltos=3):
+    """Segue redirecionamentos (encurtadores, links de sites de promoção)
+    até chegar na página da loja."""
+    atual = url
+    for _ in range(max_saltos):
+        try:
+            r = _sessao.get(atual, timeout=20, allow_redirects=True)
+        except requests.RequestException as e:
+            log.warning("Não consegui abrir %s: %s", atual, e)
+            return atual
+        final = r.url
+        if identificar_loja(final):
+            return final
+        # Alguns sites redirecionam via JavaScript: procura o link da loja no HTML
+        achado = _LINK_DE_LOJA.search(r.text[:300_000])
+        if not achado:
+            return final
+        atual = achado.group(0).replace("\\/", "/").replace("&amp;", "&")
+    return atual
+
+
+def limpar_url(loja, url):
+    """Remove rastreamentos de terceiros e deixa só o endereço do produto.
+    Retorna None se o link não for de um produto."""
+    p = urlparse(url)
+    if loja == AMAZON:
+        m = re.search(r"/(?:dp|gp/product|gp/aw/d)/([A-Z0-9]{10})", p.path, re.I)
+        return f"https://www.amazon.com.br/dp/{m.group(1).upper()}" if m else None
+    if loja == SHOPEE:
+        if not re.search(r"(-i\.\d+\.\d+|/product/\d+/\d+)", p.path):
+            return None
+        return f"https://shopee.com.br{p.path}"
+    if loja == ALIEXPRESS:
+        m = re.search(r"/item/(\d+)\.html", p.path)
+        return f"https://pt.aliexpress.com/item/{m.group(1)}.html" if m else None
+    if loja == MERCADO_LIVRE:
+        if not re.search(r"MLB-?\d+", p.path, re.I):
+            return None
+        return f"{p.scheme}://{p.hostname}{p.path}"
+    return url
+
+
+def chave_produto(loja, url_limpa):
+    """Identificador estável do produto, para não postar o mesmo duas vezes."""
+    padroes = {
+        AMAZON: r"/dp/([A-Z0-9]{10})",
+        SHOPEE: r"(?:i\.|product/)(\d+)[./](\d+)",
+        ALIEXPRESS: r"/item/(\d+)",
+        MERCADO_LIVRE: r"(MLB-?\d+)",
+    }
+    m = re.search(padroes.get(loja, r"$^"), url_limpa, re.I)
+    ident = "-".join(m.groups()) if m else url_limpa
+    return f"{loja}:{ident.upper().replace('-', '')}"
+
+
+def resolver_produto(url):
+    """Segue o link até a página da loja. Se for um encurtador (amzn.to,
+    link.amazon, meli.la...), segue até a página do produto de verdade."""
+    loja = identificar_loja(url)
+    if loja and limpar_url(loja, url):
+        return url
+    return resolver_url(url)
+
+
+# ----------------------------------------------------------------------------
+# Dados do produto direto da loja (título e foto próprios, não do canal de origem)
+# ----------------------------------------------------------------------------
+_OG_IMAGE = re.compile(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', re.I)
+_AMZ_TITULO = re.compile(r'<span[^>]+id="productTitle"[^>]*>(.*?)</span>', re.S)
+_AMZ_IMAGEM = re.compile(r'data-old-hires="(https://[^"]+)"|"hiRes":"(https://[^"]+)"')
+
+
+def dados_produto(loja, url_limpa):
+    """Tenta pegar título e foto na página da loja. Retorna ("", "") se a loja
+    bloquear (é normal a Amazon pedir captcha para servidores)."""
+    if loja != AMAZON:
+        return "", ""
+    try:
+        r = _sessao.get(url_limpa, timeout=20)
+    except requests.RequestException:
+        return "", ""
+    if r.status_code != 200 or "captcha" in r.text[:20000].lower():
+        return "", ""
+    titulo = _AMZ_TITULO.search(r.text)
+    titulo = re.sub(r"\s+", " ", titulo.group(1)).strip() if titulo else ""
+    imagem = _AMZ_IMAGEM.search(r.text) or _OG_IMAGE.search(r.text)
+    imagem = next((g for g in imagem.groups() if g), "") if imagem else ""
+    import html as _html
+    return _html.unescape(titulo), imagem
+
+
+# ----------------------------------------------------------------------------
+# Amazon: basta acrescentar a tag
+# ----------------------------------------------------------------------------
+def link_amazon(url_limpa):
+    if not config.AMAZON_TAG:
+        return None
+    return f"{url_limpa}?tag={config.AMAZON_TAG}"
+
+
+# ----------------------------------------------------------------------------
+# Shopee: Open API oficial (GraphQL + assinatura SHA256)
+# ----------------------------------------------------------------------------
+SHOPEE_ENDPOINT = "https://open-api.affiliate.shopee.com.br/graphql"
+
+
+def assinatura_shopee(app_id, timestamp, payload, secret):
+    return hashlib.sha256(f"{app_id}{timestamp}{payload}{secret}".encode()).hexdigest()
+
+
+def link_shopee(url_limpa):
+    if not (config.SHOPEE_APP_ID and config.SHOPEE_SECRET):
+        return None
+    consulta = (
+        "mutation{generateShortLink(input:{originUrl:%s,subIds:[\"telegram\"]}){shortLink}}"
+        % json.dumps(url_limpa)
+    )
+    payload = json.dumps({"query": consulta}, separators=(",", ":"))
+    ts = int(time.time())
+    assinatura = assinatura_shopee(config.SHOPEE_APP_ID, ts, payload, config.SHOPEE_SECRET)
+    cabecalho = {
+        "Content-Type": "application/json",
+        "Authorization": f"SHA256 Credential={config.SHOPEE_APP_ID}, "
+        f"Timestamp={ts}, Signature={assinatura}",
+    }
+    try:
+        r = requests.post(SHOPEE_ENDPOINT, data=payload, headers=cabecalho, timeout=20)
+        dados = r.json()
+    except (requests.RequestException, ValueError) as e:
+        log.error("Shopee: falha na requisição: %s", e)
+        return None
+    if dados.get("errors"):
+        log.error("Shopee recusou: %s", dados["errors"])
+        return None
+    return ((dados.get("data") or {}).get("generateShortLink") or {}).get("shortLink")
+
+
+# ----------------------------------------------------------------------------
+# AliExpress: aliexpress.affiliate.link.generate (assinatura HMAC-SHA256)
+# ----------------------------------------------------------------------------
+ALI_ENDPOINT = "https://api-sg.aliexpress.com/sync"
+
+
+def assinatura_ali(parametros, secret):
+    texto = "".join(f"{k}{parametros[k]}" for k in sorted(parametros))
+    return hmac.new(secret.encode(), texto.encode(), hashlib.sha256).hexdigest().upper()
+
+
+def link_aliexpress(url_limpa):
+    if not (config.ALI_APP_KEY and config.ALI_APP_SECRET and config.ALI_TRACKING_ID):
+        return None
+    params = {
+        "app_key": config.ALI_APP_KEY,
+        "method": "aliexpress.affiliate.link.generate",
+        "timestamp": str(int(time.time() * 1000)),
+        "sign_method": "sha256",
+        "promotion_link_type": "0",
+        "source_values": url_limpa,
+        "tracking_id": config.ALI_TRACKING_ID,
+    }
+    params["sign"] = assinatura_ali(params, config.ALI_APP_SECRET)
+    try:
+        r = requests.post(ALI_ENDPOINT, data=params, timeout=20)
+        dados = r.json()
+    except (requests.RequestException, ValueError) as e:
+        log.error("AliExpress: falha na requisição: %s", e)
+        return None
+    try:
+        resultado = dados["aliexpress_affiliate_link_generate_response"]["resp_result"]
+        return resultado["result"]["promotion_links"]["promotion_link"][0]["promotion_link"]
+    except (KeyError, IndexError, TypeError):
+        log.error("AliExpress recusou: %s", str(dados)[:500])
+        return None
+
+
+GERADORES = {AMAZON: link_amazon, SHOPEE: link_shopee, ALIEXPRESS: link_aliexpress}
+
+
+def loja_configurada(loja):
+    if loja == AMAZON:
+        return bool(config.AMAZON_TAG)
+    if loja == SHOPEE:
+        return bool(config.SHOPEE_APP_ID and config.SHOPEE_SECRET)
+    if loja == ALIEXPRESS:
+        return bool(config.ALI_APP_KEY and config.ALI_APP_SECRET and config.ALI_TRACKING_ID)
+    if loja == MERCADO_LIVRE:
+        return config.ML_ATIVO and config.ML_SESSAO.exists()
+    return False

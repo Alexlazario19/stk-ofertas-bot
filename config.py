@@ -1,0 +1,53 @@
+"""Lê as configurações do arquivo .env."""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PASTA = Path(__file__).resolve().parent
+load_dotenv(PASTA / ".env")
+
+
+def _txt(nome, padrao=""):
+    return os.getenv(nome, padrao).strip()
+
+
+def _int(nome, padrao):
+    try:
+        return int(_txt(nome, str(padrao)))
+    except ValueError:
+        return padrao
+
+
+TELEGRAM_TOKEN = _txt("TELEGRAM_TOKEN")
+TELEGRAM_CANAL = _txt("TELEGRAM_CANAL")
+TELEGRAM_ADMIN_ID = _txt("TELEGRAM_ADMIN_ID")
+
+FEEDS = [f.strip() for f in _txt("FEEDS").split(",") if f.strip()]
+# Canais públicos do Telegram de onde puxar ofertas (ex: canal1,canal2)
+CANAIS_FONTE = [c.strip() for c in _txt("CANAIS_FONTE").split(",") if c.strip()]
+
+AMAZON_TAG = _txt("AMAZON_TAG")
+
+SHOPEE_APP_ID = _txt("SHOPEE_APP_ID")
+SHOPEE_SECRET = _txt("SHOPEE_SECRET")
+
+ALI_APP_KEY = _txt("ALI_APP_KEY")
+ALI_APP_SECRET = _txt("ALI_APP_SECRET")
+ALI_TRACKING_ID = _txt("ALI_TRACKING_ID")
+
+ML_ATIVO = _txt("ML_ATIVO", "1") == "1"
+ML_ETIQUETA = _txt("ML_ETIQUETA")
+ML_SESSAO = PASTA / "ml_sessao.json"
+
+MAX_POR_RODADA = _int("MAX_POR_RODADA", 3)
+INTERVALO_POSTS = _int("INTERVALO_POSTS", 30)
+POSTAR_OUTRAS_LOJAS = _txt("POSTAR_OUTRAS_LOJAS", "0") == "1"
+
+BANCO = PASTA / "ofertas.db"
+
+# Navegador "de verdade" para os sites não recusarem as requisições
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+)

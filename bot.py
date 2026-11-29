@@ -1,0 +1,209 @@
+"""Bot do canal de ofertas: uma rodada por execução.
+
+    python bot.py             -> roda normalmente (posta no canal)
+    python bot.py --teste     -> mostra o que postaria, sem postar nada
+    python bot.py --verificar -> confere se as configurações estão certas
+
+Na VM, o agendador (cron) roda este arquivo a cada 10 minutos.
+"""
+import fcntl
+import logging
+import sys
+import time
+
+import requests
+
+import config
+import lojas
+import telegram_api
+from banco import Banco
+from fontes import coletar
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    datefmt="%d/%m %H:%M:%S",
+)
+log = logging.getLogger("bot")
+
+
+class LinksML:
+    """Abre o navegador do Mercado Livre só se aparecer oferta de lá."""
+
+    def __init__(self, banco):
+        self.banco = banco
+        self.gerador = None
+        self.desligado = False
+
+    def gerar(self, url):
+        if self.desligado:
+            return None
+        from mercadolivre import GeradorML, SessaoExpirada
+
+        try:
+            if self.gerador is None:
+                self.gerador = GeradorML().__enter__()
+            return self.gerador.gerar(url)
+        except SessaoExpirada as e:
+            self.desligado = True
+            log.error("Mercado Livre: %s", e)
+            if self.banco.pode_avisar("ml_sessao"):
+                telegram_api.avisar_admin(
+                    "A sessão do Mercado Livre expirou. Rode 'python login_ml.py' no seu "
+                    "computador e envie o novo ml_sessao.json para a VM. Enquanto isso, "
+                    "as ofertas do Mercado Livre ficam de fora."
+                )
+            return None
+        except Exception as e:
+            log.exception("Mercado Livre falhou: %s", e)
+            if self.banco.pode_avisar("ml_erro"):
+                telegram_api.avisar_admin(f"Erro ao gerar link do Mercado Livre: {e}")
+            return None
+
+    def fechar(self):
+        if self.gerador:
+            self.gerador.__exit__(None, None, None)
+
+
+def processar(teste=False):
+    banco = Banco()
+    banco.limpar_antigos()
+    ml = LinksML(banco)
+    postadas = 0
+    try:
+        for oferta in coletar():
+            if postadas >= config.MAX_POR_RODADA:
+                break
+            if banco.ja_visto(oferta.id):
+                continue
+
+            # Link de loja que não está configurada (ex: Mercado Livre desligado):
+            # pula sem nem abrir o link
+            loja_previa = lojas.identificar_loja(oferta.link)
+            if loja_previa and not lojas.loja_configurada(loja_previa):
+                log.info("Pulando '%s' (%s desligado)", oferta.titulo[:60], loja_previa)
+                if not teste:
+                    banco.marcar(oferta.id, "ignorado")
+                continue
+
+            url_loja = lojas.resolver_produto(oferta.link)
+            loja = lojas.identificar_loja(url_loja)
+            url_limpa = lojas.limpar_url(loja, url_loja) if loja else None
+
+            if not loja or not lojas.loja_configurada(loja) or not url_limpa:
+                if loja and not url_limpa:
+                    motivo = "não é página de produto"
+                else:
+                    motivo = f"loja {loja or 'desconhecida'} sem configuração"
+                if config.POSTAR_OUTRAS_LOJAS and not loja:
+                    link_final, nome_loja = oferta.link, "Oferta"
+                else:
+                    log.info("Pulando '%s' (%s)", oferta.titulo[:60], motivo)
+                    if not teste:
+                        banco.marcar(oferta.id, "ignorado")
+                    continue
+            else:
+                chave = lojas.chave_produto(loja, url_limpa)
+                if banco.produto_recente(chave):
+                    log.info("Já postei esse produto há pouco: %s", oferta.titulo[:60])
+                    if not teste:
+                        banco.marcar(oferta.id, "repetido")
+                    continue
+                if loja == lojas.MERCADO_LIVRE:
+                    link_final = ml.gerar(url_limpa)
+                else:
+                    link_final = lojas.GERADORES[loja](url_limpa)
+                nome_loja = loja
+                if not link_final:
+                    log.warning("Sem link de afiliado para '%s'", oferta.titulo[:60])
+                    if not teste and not (loja == lojas.MERCADO_LIVRE and ml.desligado):
+                        banco.marcar(oferta.id, "falhou")
+                    continue
+
+            # Título e foto vêm da própria loja quando possível
+            titulo, imagem = oferta.titulo, oferta.imagem
+            if loja and url_limpa:
+                titulo_loja, imagem_loja = lojas.dados_produto(loja, url_limpa)
+                titulo = titulo_loja or titulo
+                imagem = imagem_loja or imagem
+
+            texto = telegram_api.montar_mensagem(
+                titulo, oferta.preco, nome_loja, link_final, oferta.preco_antigo, oferta.cupom
+            )
+            if teste:
+                print("\n" + "-" * 50 + f"\n{texto}\n(imagem: {imagem or 'prévia do link'})")
+                postadas += 1
+                continue
+
+            if telegram_api.postar(texto, imagem, link_final):
+                banco.marcar(oferta.id, "postado")
+                if loja and url_limpa:
+                    banco.marcar(lojas.chave_produto(loja, url_limpa), "postado")
+                postadas += 1
+                log.info("Postado: %s", oferta.titulo[:60])
+                if postadas < config.MAX_POR_RODADA:
+                    time.sleep(config.INTERVALO_POSTS)
+    finally:
+        ml.fechar()
+    log.info("Rodada terminada: %d oferta(s) %s.", postadas, "simuladas" if teste else "postadas")
+
+
+def verificar():
+    ok = True
+
+    def item(nome, certo, dica=""):
+        nonlocal ok
+        ok &= bool(certo)
+        print(f"{'✅' if certo else '❌'} {nome}" + (f"  → {dica}" if not certo and dica else ""))
+
+    bot_ok = False
+    if config.TELEGRAM_TOKEN:
+        try:
+            r = requests.get(
+                f"https://api.telegram.org/bot{config.TELEGRAM_TOKEN}/getMe", timeout=15
+            ).json()
+            bot_ok = r.get("ok")
+        except requests.RequestException:
+            pass
+    item("Token do bot", bot_ok, "confira TELEGRAM_TOKEN no .env")
+    item("Canal definido", config.TELEGRAM_CANAL, "preencha TELEGRAM_CANAL")
+    item("Fontes de ofertas", config.CANAIS_FONTE or config.FEEDS, "preencha CANAIS_FONTE")
+    print("\nLojas ativas:")
+    for loja in (lojas.AMAZON, lojas.SHOPEE, lojas.ALIEXPRESS, lojas.MERCADO_LIVRE):
+        print(f"  {'✅' if lojas.loja_configurada(loja) else '⚪'} {loja}")
+    if config.ML_ATIVO and not config.ML_SESSAO.exists():
+        print("  (Mercado Livre ligado, mas falta o ml_sessao.json: rode login_ml.py)")
+    if bot_ok and config.TELEGRAM_CANAL and "--enviar-teste" in sys.argv:
+        enviado = telegram_api.postar("✅ Teste do bot de ofertas: está funcionando!")
+        item("Mensagem de teste no canal", enviado, "o bot é administrador do canal?")
+    print("\nTudo certo!" if ok else "\nCorrija os itens com ❌ e rode de novo.")
+
+
+def main():
+    if "--verificar" in sys.argv:
+        verificar()
+        return
+    teste = "--teste" in sys.argv
+    if not teste and not (config.TELEGRAM_TOKEN and config.TELEGRAM_CANAL):
+        sys.exit("Configure TELEGRAM_TOKEN e TELEGRAM_CANAL no .env (rode --verificar).")
+
+    # Impede duas rodadas ao mesmo tempo se uma demorar mais de 10 min
+    trava = open(config.PASTA / ".bot.lock", "w")
+    try:
+        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        log.info("Outra rodada ainda está em andamento; saindo.")
+        return
+    try:
+        processar(teste)
+    except Exception as e:
+        log.exception("Erro inesperado")
+        if not teste:
+            banco = Banco()
+            if banco.pode_avisar("erro_geral", horas=2):
+                telegram_api.avisar_admin(f"O bot teve um erro: {e}")
+        raise
+
+
+if __name__ == "__main__":
+    main()
