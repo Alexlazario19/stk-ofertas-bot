@@ -155,8 +155,9 @@ _GB_RAM = re.compile(r"\b(\d{1,2})\s?gb\b(?!\s?(?:de\s)?(?:ssd|nvme|hd|emmc))(?:
 
 
 # Categorias que contam como "eletrônicos e parecidos"
+# (cozinha e ferramenta só contam quando são elétricas: ver ELETRONICOS_EXTRA)
 CATEGORIAS_ELETRONICAS = {"notebook", "monitor", "tv", "audio", "celular", "hardware",
-                          "periferico", "games", "ferramenta", "cozinha"}
+                          "periferico", "games"}
 ELETRONICOS_EXTRA = (
     "carregador", "cabo usb", "usb-c", "usb c", "power bank", "powerbank", "smartwatch",
     "relógio inteligente", "relogio inteligente", "smartband", "smart band", "câmera", "camera",
@@ -167,8 +168,18 @@ ELETRONICOS_EXTRA = (
     "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
     "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
     "painel solar", "placa solar", "energia solar", "inversor", "bateria", "pilha recarregável",
+    # eletroportáteis e eletrodomésticos
+    "air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica", "liquidificador",
+    "cafeteira", "micro-ondas", "microondas", "batedeira", "mixer", "sanduicheira",
+    "panela elétrica", "panela eletrica", "chaleira elétrica", "chaleira eletrica", "purificador",
+    "geladeira", "frigobar", "processador de alimentos", "espremedor", "torradeira",
+    # ferramentas elétricas
+    "esmerilhadeira", "furadeira", "parafusadeira", "serra circular", "serra tico", "tico-tico",
+    "lixadeira", "compressor", "lavadora de alta", "soprador", "chave de impacto", "multímetro",
+    "multimetro", "elétric", "eletric",
 )
-NAO_ELETRONICOS = ("ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
+NAO_ELETRONICOS = ("jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
+                   "faqueiro", "talheres", "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
                    "vinho", "cerveja", "chocolate", "fralda", "papel higiênico")
 

@@ -137,10 +137,12 @@ def testa_encurtador():
 def testa_eletronicos():
     import descricoes as d
     for t in ["Notebook Acer Aspire Go 15", "Fone JBL Tune 520BT", "Carregador Xiaomi 120W",
-              "Smartwatch Amazfit Bip 5", "Air Fryer Mondial 4L", "Esmerilhadeira Bosch 710W"]:
+              "Smartwatch Amazfit Bip 5", "Air Fryer Mondial 4L", "Esmerilhadeira Bosch 710W",
+              "Panela Elétrica de Arroz Mondial", "Parafusadeira Furadeira 12V"]:
         assert d.eh_eletronico(t), t
     for t in ["Pack Ração Úmida Pedigree", "Finish Detergente Lava Louças", "Kit Body Splash Árabe",
-              "Calça Jeans Masculina"]:
+              "Calça Jeans Masculina", "Jogo de Panelas Tramontina 5 peças", "Panela de Pressão 4,5L",
+              "Jogo de Chaves Combinadas 12 peças", "Frigideira Antiaderente 24cm"]:
         assert not d.eh_eletronico(t), t
 
 
