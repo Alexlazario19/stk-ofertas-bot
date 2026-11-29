@@ -90,7 +90,9 @@ def testa_descricoes():
     m = descricoes.montar("Produto X " * 60, "R$ 10", "Amazon", link, rng=random.Random(1))
     import html, re
     assert len(html.unescape(re.sub(r"<[^>]+>", "", m))) <= 1024
-    assert link in m  # o link aparece escrito na descrição
+    assert f'href="{link}"' in m  # o link está na descrição...
+    import html as h, re as r
+    assert "alexlazario19" not in h.unescape(r.sub(r"<[^>]+>", "", m))  # ...mas a ID não aparece no texto
 
 
 if __name__ == "__main__":

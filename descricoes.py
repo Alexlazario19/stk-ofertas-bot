@@ -37,7 +37,13 @@ CONVITES = [
     "Salva aí pra não perder 📌",
 ]
 
-CHAMADA_LINK = ["🛒 Compre aqui:", "👉 Garanta o seu:", "🔗 Link da oferta:", "🛍️ Aproveite aqui:"]
+# Texto clicável do link: a ID de afiliado fica dentro do link, sem aparecer no post
+CHAMADA_LINK = [
+    "👉 CLIQUE AQUI E GARANTA O SEU",
+    "🛒 CLIQUE AQUI PARA COMPRAR",
+    "🔥 CLIQUE AQUI E APROVEITE",
+    "🛍️ TOQUE AQUI PARA VER A OFERTA",
+]
 
 # categoria: (palavras-chave, emoji, frases de gancho)
 CATEGORIAS = [
@@ -227,7 +233,7 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
         linhas.append(f"🎟️ Use o cupom: <code>{e(cupom)}</code>")
     linhas.append(f"🏬 Vendido na {e(loja)}")
 
-    linhas += ["", rng.choice(CHAMADA_LINK), f"<a href=\"{e(link, quote=True)}\">{e(link)}</a>", ""]
+    linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">{rng.choice(CHAMADA_LINK)}</a></b>", ""]
     convite = rng.choice(CONVITES)
     linhas += [rng.choice(FECHAMENTOS), convite, "", ASSINATURA]
 
