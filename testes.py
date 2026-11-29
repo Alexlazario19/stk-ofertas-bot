@@ -153,6 +153,12 @@ def testa_cupom_aliexpress():
     assert final == ""  # não atinge o mínimo
 
 
+def testa_discord_markdown():
+    import discord_api
+    m = discord_api._para_markdown('<b>OFERTA</b>\n<s>R$ 10</s> <code>CUPOM1</code>\n<a href="https://x.com/?a=1&amp;b=2">Compre</a>')
+    assert m == "**OFERTA**\n~~R$ 10~~ `CUPOM1`\n[Compre](https://x.com/?a=1&b=2)", m
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

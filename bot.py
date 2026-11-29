@@ -15,6 +15,7 @@ import requests
 
 import config
 import descricoes
+import discord_api
 import marca
 import lojas
 import telegram_api
@@ -183,6 +184,8 @@ def processar(teste=False):
 
             if imagem:
                 imagem = marca.aplicar(imagem)  # marca d'água com a foto do canal
+            if config.DISCORD_WEBHOOK:
+                discord_api.postar(texto, imagem)
             if telegram_api.postar(texto, imagem, link_final):
                 banco.marcar(oferta.id, "postado")
                 if chave:

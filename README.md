@@ -21,6 +21,7 @@ Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cad
 | `TELEGRAM_TOKEN` | Token do bot (conversa com o @BotFather) |
 | `TELEGRAM_CANAL` | ID do canal (`-1006073997413`) |
 | `TELEGRAM_ADMIN_ID` | Seu ID, para receber avisos de erro |
+| `DISCORD_WEBHOOK` | Opcional: webhook de um canal do Discord para receber as mesmas ofertas |
 | `AMAZON_TAG` | Sua tag da Amazon (ex: `alexlazario19-20`) |
 | `CANAIS_FONTE` | Canais públicos de onde puxar ofertas, separados por vírgula (ex: `canalA,canalB`) |
 | `SHOPEE_APP_ID`, `SHOPEE_SECRET` | Opcional: Open API de afiliados da Shopee |

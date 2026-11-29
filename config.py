@@ -22,6 +22,8 @@ def _int(nome, padrao):
 TELEGRAM_TOKEN = _txt("TELEGRAM_TOKEN")
 TELEGRAM_CANAL = _txt("TELEGRAM_CANAL")
 TELEGRAM_ADMIN_ID = _txt("TELEGRAM_ADMIN_ID")
+# Opcional: webhook de um canal do Discord para receber as mesmas ofertas
+DISCORD_WEBHOOK = _txt("DISCORD_WEBHOOK")
 
 FEEDS = [f.strip() for f in _txt("FEEDS").split(",") if f.strip()]
 # Canais públicos do Telegram de onde puxar ofertas (ex: canal1,canal2)
