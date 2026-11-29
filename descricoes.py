@@ -166,6 +166,7 @@ ELETRONICOS_EXTRA = (
     "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
     "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
     "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
+    "painel solar", "placa solar", "energia solar", "inversor", "bateria", "pilha recarregável",
 )
 NAO_ELETRONICOS = ("ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
