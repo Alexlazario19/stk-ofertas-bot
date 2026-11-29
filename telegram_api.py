@@ -24,8 +24,8 @@ def _chamar(metodo, dados, arquivos=None):
     return True
 
 
-def montar_mensagem(titulo, preco, loja, link, preco_antigo="", cupom=""):
-    return descricoes.montar(titulo, preco, loja, link, preco_antigo, cupom)
+def montar_mensagem(titulo, preco, loja, link, preco_antigo="", cupom="", preco_app=""):
+    return descricoes.montar(titulo, preco, loja, link, preco_antigo, cupom, preco_app=preco_app)
 
 
 def limpar_titulo(titulo, limite=110):

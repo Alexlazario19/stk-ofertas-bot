@@ -34,6 +34,9 @@ class Oferta:
     loja: str = ""
     link_afiliado: str = ""
     chave: str = ""
+    preco_app: str = ""  # preço no app (AliExpress), quando menor
+    desconto: int = 0
+    vendas: int = 0
 
 
 def _texto(valor):
@@ -242,27 +245,46 @@ def ofertas_aliexpress():
     ofertas = []
     for p in buscar_aliexpress(tema):
         try:
-            desconto = int(str(p.get("discount", "0")).rstrip("%") or 0)
+            desconto = int(float(str(p.get("discount", "0")).rstrip("%") or 0))
             nota = float(str(p.get("evaluate_rate", "0")).rstrip("%") or 0)
-        except ValueError:
+            venda = float(p.get("target_sale_price") or 0)
+            original = float(p.get("target_original_price") or 0)
+            app = float(p.get("target_app_sale_price") or 0)
+        except (TypeError, ValueError):
             continue
+        # Só preços em reais (a API às vezes devolve outra moeda)
+        moeda = (p.get("target_sale_price_currency") or "BRL").upper()
+        if moeda != "BRL" or venda <= 0:
+            continue
+        # Desconto conferido pelos próprios preços, não só pelo campo "discount"
+        if original > venda:
+            desconto = max(desconto, round(100 - venda / original * 100))
         if desconto < config.ALI_DESCONTO_MIN or (nota and nota < 90):
             continue
         if not p.get("promotion_link") or not p.get("product_title"):
             continue
-        preco = _reais(p.get("target_sale_price") or p.get("sale_price", ""))
-        antigo = _reais(p.get("target_original_price") or p.get("original_price", ""))
+        # Cupom do vendedor/plataforma, quando a API informa
+        cupom = ""
+        info = p.get("promo_code_info") or {}
+        if isinstance(info, dict) and info.get("promo_code"):
+            cupom = str(info["promo_code"]).upper()
         ofertas.append(Oferta(
             id=f"ali:{p.get('product_id')}",
             titulo=p["product_title"],
             link=p.get("product_detail_url", ""),
-            preco=preco,
-            preco_antigo=antigo if antigo != preco else "",
+            preco=_reais(venda),
+            preco_antigo=_reais(original) if original > venda else "",
             imagem=p.get("product_main_image_url", ""),
+            cupom=cupom,
             loja="AliExpress",
             link_afiliado=p["promotion_link"],
             chave=f"AliExpress:{p.get('product_id')}",
+            preco_app=_reais(app) if 0 < app < venda else "",
+            desconto=desconto,
+            vendas=int(p.get("lastest_volume") or 0),
         ))
+    # Prioridade: maior desconto primeiro, depois os mais vendidos
+    ofertas.sort(key=lambda o: (o.desconto, o.vendas), reverse=True)
     log.info("%d ofertas boas na busca do AliExpress (tema: %s)", len(ofertas), tema)
     return ofertas
 

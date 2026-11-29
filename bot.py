@@ -166,7 +166,7 @@ def processar(teste=False):
             link_visivel = link_final if len(link_final) <= 60 else lojas.encurtar(link_final, nome_loja)
             texto = telegram_api.montar_mensagem(
                 oferta.titulo, oferta.preco, nome_loja, link_visivel or link_final,
-                oferta.preco_antigo, oferta.cupom,
+                oferta.preco_antigo, oferta.cupom, oferta.preco_app,
             )
             if teste:
                 foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)

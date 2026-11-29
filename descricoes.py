@@ -239,7 +239,8 @@ def desconto(preco, preco_antigo):
     return 0
 
 
-ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "s.shopee.com.br", "shope.ee", "amzn.to", "a.co",
+ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "a.aliexpress.com", "s.shopee.com.br", "shope.ee",
+                         "amzn.to", "a.co", "link.amazon",
                          "tinyurl.com", "is.gd")
 
 
@@ -248,7 +249,7 @@ def _link_curto(link):
     return host in ENCURTADORES_OFICIAIS and len(link) <= 80
 
 
-def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
+def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app=""):
     """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
@@ -267,6 +268,10 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
         linhas.append(f"💸 Por apenas <b>{e(preco)}</b>  🔻{pct}% OFF")
     elif preco:
         linhas.append(f"💸 Por apenas <b>{e(preco)}</b>")
+    if preco_app:
+        linhas.append(f"📱 No app: <b>{e(preco_app)}</b>")
+    if loja == "AliExpress":
+        linhas.append("🪙 Use suas moedas no app para descontar ainda mais")
     if cupom == "*":
         linhas.append("🎟️ Ative o cupom na página do produto")
     elif cupom:
