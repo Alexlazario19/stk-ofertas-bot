@@ -336,7 +336,7 @@ def main():
         # Época de promoção: mais ofertas por conferência
         config.MAX_POR_RODADA += 1
         config.ALI_POR_RODADA += 1
-    log.info("Modo de postagem: %s", m)
+    log.info("Modo de postagem: %s | Canais: %s", m, ", ".join(config.CANAIS_FONTE))
     busca_ali = config.ALI_BUSCA
     try:
         for i in range(repetir):
