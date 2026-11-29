@@ -288,7 +288,8 @@ def _link_curto(link):
 
 
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app="",
-           cupom_texto="", preco_cupom="", moedas=0, cupons_dia=(), prime=""):
+           cupom_texto="", preco_cupom="", moedas=0, cupons_dia=(), prime="",
+           preco_pix="", parcelas=""):
     """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
@@ -307,8 +308,12 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         linhas.append(f"✅ <code>{e(preco)}</code> 😱😱  <b>🔻{pct}% OFF</b>")
     elif preco:
         linhas.append(f"✅ <code>{e(preco)}</code> 😱😱")
+    if preco_pix:
+        linhas.append(f"🟢 No Pix: <code>{e(preco_pix)}</code>")
     if preco_app:
         linhas.append(f"📱 No app: <code>{e(preco_app)}</code>")
+    if parcelas:
+        linhas.append(f"💳 {e(parcelas)}")
     if loja == "AliExpress":
         if moedas:
             linhas.append(f"🪙 + {moedas} moedas no app")

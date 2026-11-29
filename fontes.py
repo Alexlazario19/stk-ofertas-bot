@@ -44,6 +44,8 @@ class Oferta:
     desconto: int = 0
     vendas: int = 0
     moedas: int = 0  # moedas do AliExpress citadas no canal de origem
+    preco_pix: str = ""  # preço no Pix, quando menor que o normal
+    parcelas: str = ""  # ex: "12x R$ 49,99 sem juros"
 
 
 def _texto(valor):
@@ -118,6 +120,18 @@ _PRECO_DE = re.compile(
 )
 # Código de cupom em MAIÚSCULAS logo depois da palavra "cupom" (ex: "Cupom: NERD10")
 _CUPOM = re.compile(r"(?i:cupo[mn])\s*:?\s*([A-Z0-9][A-Z0-9_-]{3,19})\b")
+# Preço no Pix: "R$ 399,90 no Pix" / "Pix: R$ 399,90" / "à vista no Pix R$ 399"
+_PRECO_PIX = re.compile(
+    r"(?:(?:no|via|pelo)\s+pix\s*:?\s*(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?))"
+    r"|(?:(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*(?:no|via|pelo|à vista.{0,10})\s*pix)"
+    r"|(?:pix\s*:?\s*(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?))",
+    re.I,
+)
+# Parcelamento: "12x R$ 49,99 sem juros" / "em até 10x de R$ 59,99"
+_PARCELAS = re.compile(
+    r"(\d{1,2})x\s*(?:de\s*)?(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*(sem juros)?",
+    re.I,
+)
 
 
 def _linhas(html_msg):
@@ -205,23 +219,66 @@ def ler_canal(canal):
         titulo = _titulo(linhas)
         if not link or not titulo:
             continue
-        preco = _PRECO_POR.search(texto)
-        preco = preco.group(1) if preco else (_PRECO.search(texto).group(0) if _PRECO.search(texto) else "")
+        preco_por = _PRECO_POR.search(texto)
+        todos_precos = _PRECO.findall(texto)
         antigo = _PRECO_DE.search(texto)
+        def _valor_preco(p):
+            n = re.sub(r"[^\d,.]", "", p)
+            return float(n.replace(".", "").replace(",", ".")) if n else 0
+
+        # Exclui preços de parcela e Pix (ficam separados no post)
+        parc_match = _PARCELAS.search(texto)
+        pix_match = _PRECO_PIX.search(texto)
+        excluir = set()
+        if parc_match:
+            excluir.add(parc_match.group(2))
+        if pix_match:
+            excluir.add(pix_match.group(1) or pix_match.group(2) or pix_match.group(3) or "")
+        excluir.discard("")
+        precos_reais = [p for p in todos_precos if p not in excluir]
+        if not precos_reais:
+            precos_reais = todos_precos
+
+        if preco_por:
+            preco = preco_por.group(1)
+        elif len(precos_reais) >= 2:
+            # Vários preços: o menor é o preço real (canal de ofertas)
+            ordenados = sorted(precos_reais, key=_valor_preco)
+            preco = ordenados[0]
+        else:
+            preco = precos_reais[0] if precos_reais else ""
+
+        # Preço antigo: regex "de R$..." ou, se não achou, o maior preço do texto
+        preco_antigo = _antigo(antigo, preco)
+        if not preco_antigo and len(precos_reais) >= 2:
+            maior = max(precos_reais, key=_valor_preco)
+            if maior != preco and _valor_preco(maior) > _valor_preco(preco):
+                preco_antigo = maior
+
         cupom = _CUPOM.search(texto)
+        # Pix e parcelamento
+        pix = _PRECO_PIX.search(texto)
+        preco_pix = ""
+        if pix:
+            preco_pix = pix.group(1) or pix.group(2) or pix.group(3) or ""
+        parc = _PARCELAS.search(texto)
+        parcelas = ""
+        if parc:
+            sem_juros = " sem juros" if parc.group(3) else ""
+            parcelas = f"{parc.group(1)}x {parc.group(2)}{sem_juros}"
         ofertas.append(
             Oferta(
                 id=f"tg:{m.group(1)}",
                 titulo=titulo,
                 link=link,
                 preco=preco,
-                # A foto do canal de origem NÃO é usada (pode ter a marca deles)
                 imagem="",
-                preco_antigo=_antigo(antigo, preco),
-                # "*" = o preço depende de cupom, mas o canal não disse qual
+                preco_antigo=preco_antigo,
                 cupom=cupom.group(1).upper() if cupom
                 else ("*" if re.search(r"com\s+cupo|aplique o cupo|ative o cupo", texto, re.I) else ""),
                 moedas=cupons.moedas(texto),
+                preco_pix=preco_pix,
+                parcelas=parcelas,
             )
         )
     ofertas.reverse()  # mais novas primeiro

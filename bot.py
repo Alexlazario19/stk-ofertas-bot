@@ -244,6 +244,7 @@ def processar(teste=False):
                 oferta.cupom_texto, oferta.preco_cupom,
                 moedas=oferta.moedas, cupons_dia=cupons_dia,
                 prime=lojas.link_prime(banco) if nome_loja == lojas.AMAZON else "",
+                preco_pix=oferta.preco_pix, parcelas=oferta.parcelas,
             )
             if teste:
                 foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)
