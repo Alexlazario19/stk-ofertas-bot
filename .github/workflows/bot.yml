@@ -48,6 +48,8 @@ jobs:
           FEEDS: ${{ vars.FEEDS }}
           MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '2' }}
           INTERVALO_POSTS: ${{ vars.INTERVALO_POSTS || '20' }}
+          ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '40' }}
+          ALI_POR_RODADA: ${{ vars.ALI_POR_RODADA || '1' }}
           ML_ATIVO: "0"
 
       - name: Salvar memória

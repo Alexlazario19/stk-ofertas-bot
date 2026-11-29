@@ -26,12 +26,18 @@ Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cad
 | `SHOPEE_APP_ID`, `SHOPEE_SECRET` | Opcional: Open API de afiliados da Shopee |
 | `ALI_APP_KEY`, `ALI_APP_SECRET`, `ALI_TRACKING_ID` | Opcional: API de afiliados da AliExpress |
 
+### Busca própria no AliExpress
+
+Com as chaves do AliExpress cadastradas, o bot também pesquisa **produtos em alta** no AliExpress (um tema diferente a cada rodada: fones, smartwatch, gamer, casa...) e posta só os que têm bom desconto e avaliação acima de 90%. O link de afiliado e a foto já vêm prontos da API.
+
 ### Variables (aba "Variables"), todas opcionais
 
 | Nome | O que faz | Padrão |
 |---|---|---|
 | `MAX_POR_RODADA` | Quantas ofertas no máximo por conferência | 2 |
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
+| `ALI_DESCONTO_MIN` | Desconto mínimo (%) para postar da busca do AliExpress | 40 |
+| `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 1 |
 
 ## Como usar
 

@@ -65,11 +65,63 @@ class LinksML:
             self.gerador.__exit__(None, None, None)
 
 
+def _oferta_pronta(oferta, banco, teste):
+    if banco.produto_recente(oferta.chave):
+        log.info("Já postei esse produto há pouco: %s", oferta.titulo[:60])
+        if not teste:
+            banco.marcar(oferta.id, "repetido")
+        return None
+    return oferta.chave, oferta.loja, oferta.link_afiliado, oferta.imagem or None
+
+
+def _oferta_de_canal(oferta, banco, ml, teste):
+    """Descobre a loja do link do canal e gera o link de afiliado.
+    Retorna (chave, loja, link, foto) ou None para pular."""
+    # Link de loja que não está configurada (ex: Mercado Livre desligado):
+    # pula sem nem abrir o link
+    loja_previa = lojas.identificar_loja(oferta.link)
+    if loja_previa and not lojas.loja_configurada(loja_previa):
+        log.info("Pulando '%s' (%s desligado)", oferta.titulo[:60], loja_previa)
+        if not teste:
+            banco.marcar(oferta.id, "ignorado")
+        return None
+
+    url_loja = lojas.resolver_produto(oferta.link)
+    loja = lojas.identificar_loja(url_loja)
+    url_limpa = lojas.limpar_url(loja, url_loja) if loja else None
+
+    if not loja or not lojas.loja_configurada(loja) or not url_limpa:
+        if config.POSTAR_OUTRAS_LOJAS and not loja:
+            return None, "Oferta", oferta.link, None
+        motivo = ("não é página de produto" if loja and not url_limpa
+                  else f"loja {loja or 'desconhecida'} sem configuração")
+        log.info("Pulando '%s' (%s)", oferta.titulo[:60], motivo)
+        if not teste:
+            banco.marcar(oferta.id, "ignorado")
+        return None
+
+    chave = lojas.chave_produto(loja, url_limpa)
+    if banco.produto_recente(chave):
+        log.info("Já postei esse produto há pouco: %s", oferta.titulo[:60])
+        if not teste:
+            banco.marcar(oferta.id, "repetido")
+        return None
+    link_final = ml.gerar(url_limpa) if loja == lojas.MERCADO_LIVRE else lojas.GERADORES[loja](url_limpa)
+    if not link_final:
+        log.warning("Sem link de afiliado para '%s'", oferta.titulo[:60])
+        if not teste and not (loja == lojas.MERCADO_LIVRE and ml.desligado):
+            banco.marcar(oferta.id, "falhou")
+        return None
+    # Foto oficial do produto, baixada da própria loja
+    return chave, loja, link_final, lojas.foto_produto(loja, url_limpa)
+
+
 def processar(teste=False):
     banco = Banco()
     banco.limpar_antigos()
     ml = LinksML(banco)
     postadas = 0
+    da_busca = 0  # ofertas da busca própria (AliExpress) nesta rodada
     try:
         for oferta in coletar():
             if postadas >= config.MAX_POR_RODADA:
@@ -77,66 +129,33 @@ def processar(teste=False):
             if banco.ja_visto(oferta.id):
                 continue
 
-            # Link de loja que não está configurada (ex: Mercado Livre desligado):
-            # pula sem nem abrir o link
-            loja_previa = lojas.identificar_loja(oferta.link)
-            if loja_previa and not lojas.loja_configurada(loja_previa):
-                log.info("Pulando '%s' (%s desligado)", oferta.titulo[:60], loja_previa)
-                if not teste:
-                    banco.marcar(oferta.id, "ignorado")
-                continue
-
-            url_loja = lojas.resolver_produto(oferta.link)
-            loja = lojas.identificar_loja(url_loja)
-            url_limpa = lojas.limpar_url(loja, url_loja) if loja else None
-
-            if not loja or not lojas.loja_configurada(loja) or not url_limpa:
-                if loja and not url_limpa:
-                    motivo = "não é página de produto"
-                else:
-                    motivo = f"loja {loja or 'desconhecida'} sem configuração"
-                if config.POSTAR_OUTRAS_LOJAS and not loja:
-                    link_final, nome_loja = oferta.link, "Oferta"
-                else:
-                    log.info("Pulando '%s' (%s)", oferta.titulo[:60], motivo)
-                    if not teste:
-                        banco.marcar(oferta.id, "ignorado")
+            if oferta.link_afiliado:
+                # Oferta que já veio pronta da API da loja (ex: busca do AliExpress)
+                if da_busca >= config.ALI_POR_RODADA:
                     continue
+                resultado = _oferta_pronta(oferta, banco, teste)
+                if resultado:
+                    da_busca += 1
             else:
-                chave = lojas.chave_produto(loja, url_limpa)
-                if banco.produto_recente(chave):
-                    log.info("Já postei esse produto há pouco: %s", oferta.titulo[:60])
-                    if not teste:
-                        banco.marcar(oferta.id, "repetido")
-                    continue
-                if loja == lojas.MERCADO_LIVRE:
-                    link_final = ml.gerar(url_limpa)
-                else:
-                    link_final = lojas.GERADORES[loja](url_limpa)
-                nome_loja = loja
-                if not link_final:
-                    log.warning("Sem link de afiliado para '%s'", oferta.titulo[:60])
-                    if not teste and not (loja == lojas.MERCADO_LIVRE and ml.desligado):
-                        banco.marcar(oferta.id, "falhou")
-                    continue
-
-            # Foto oficial do produto, baixada da própria loja
-            titulo, imagem = oferta.titulo, None
-            if loja and url_limpa:
-                imagem = lojas.foto_produto(loja, url_limpa)
+                resultado = _oferta_de_canal(oferta, banco, ml, teste)
+            if not resultado:
+                continue
+            chave, nome_loja, link_final, imagem = resultado
 
             texto = telegram_api.montar_mensagem(
-                titulo, oferta.preco, nome_loja, link_final, oferta.preco_antigo, oferta.cupom
+                oferta.titulo, oferta.preco, nome_loja, link_final, oferta.preco_antigo, oferta.cupom
             )
             if teste:
-                print("\n" + "-" * 50 + f"\n{texto}\n(foto: {f'{len(imagem)//1024} KB da loja' if imagem else 'prévia do link'})")
+                foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)
+                        else imagem or "prévia do link")
+                print("\n" + "-" * 50 + f"\n{texto}\n(foto: {foto})")
                 postadas += 1
                 continue
 
             if telegram_api.postar(texto, imagem, link_final):
                 banco.marcar(oferta.id, "postado")
-                if loja and url_limpa:
-                    banco.marcar(lojas.chave_produto(loja, url_limpa), "postado")
+                if chave:
+                    banco.marcar(chave, "postado")
                 postadas += 1
                 log.info("Postado: %s", oferta.titulo[:60])
                 if postadas < config.MAX_POR_RODADA:

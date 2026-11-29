@@ -30,6 +30,10 @@ class Oferta:
     imagem: str = ""
     preco_antigo: str = ""
     cupom: str = ""
+    # Preenchidos quando a oferta já vem pronta da API da loja
+    loja: str = ""
+    link_afiliado: str = ""
+    chave: str = ""
 
 
 def _texto(valor):
@@ -196,10 +200,66 @@ def ler_canal(canal):
     return ofertas
 
 
+# ----------------------------------------------------------------------------
+# Busca própria no AliExpress (produtos em alta, já com link de afiliado)
+# ----------------------------------------------------------------------------
+TEMAS_ALIEXPRESS = [
+    "fone bluetooth", "smartwatch", "carregador turbo", "power bank", "mouse gamer",
+    "teclado mecânico", "headset gamer", "caixa de som bluetooth", "lâmpada led inteligente",
+    "câmera de segurança wifi", "organizador", "ferramentas", "kit chaves de precisão",
+    "suporte celular carro", "cabo usb c", "luminária led", "tv box", "controle bluetooth",
+    "aspirador portátil", "relógio masculino", "mochila", "acessórios cozinha",
+]
+
+
+def _reais(valor):
+    try:
+        v = float(str(valor).replace(",", "."))
+    except ValueError:
+        return ""
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def ofertas_aliexpress():
+    from lojas import buscar_aliexpress
+
+    if not config.ALI_BUSCA:
+        return []
+    # Muda de tema a cada rodada (a cada ~5 min)
+    tema = TEMAS_ALIEXPRESS[int(time.time() // 300) % len(TEMAS_ALIEXPRESS)]
+    ofertas = []
+    for p in buscar_aliexpress(tema):
+        try:
+            desconto = int(str(p.get("discount", "0")).rstrip("%") or 0)
+            nota = float(str(p.get("evaluate_rate", "0")).rstrip("%") or 0)
+        except ValueError:
+            continue
+        if desconto < config.ALI_DESCONTO_MIN or (nota and nota < 90):
+            continue
+        if not p.get("promotion_link") or not p.get("product_title"):
+            continue
+        preco = _reais(p.get("target_sale_price") or p.get("sale_price", ""))
+        antigo = _reais(p.get("target_original_price") or p.get("original_price", ""))
+        ofertas.append(Oferta(
+            id=f"ali:{p.get('product_id')}",
+            titulo=p["product_title"],
+            link=p.get("product_detail_url", ""),
+            preco=preco,
+            preco_antigo=antigo if antigo != preco else "",
+            imagem=p.get("product_main_image_url", ""),
+            loja="AliExpress",
+            link_afiliado=p["promotion_link"],
+            chave=f"AliExpress:{p.get('product_id')}",
+        ))
+    log.info("%d ofertas boas na busca do AliExpress (tema: %s)", len(ofertas), tema)
+    return ofertas
+
+
 def coletar():
     todas = []
     for canal in config.CANAIS_FONTE:
         todas.extend(ler_canal(canal))
     for url in config.FEEDS:
         todas.extend(ler_feed(url))
+    todas.extend(ofertas_aliexpress())
     return todas

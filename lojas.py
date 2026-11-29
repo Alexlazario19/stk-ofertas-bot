@@ -227,31 +227,57 @@ def assinatura_ali(parametros, secret):
     return hmac.new(secret.encode(), texto.encode(), hashlib.sha256).hexdigest().upper()
 
 
-def link_aliexpress(url_limpa):
+def chamar_ali(metodo, extra):
+    """Chama a API de afiliados do AliExpress e devolve o 'resp_result' ou None."""
     if not (config.ALI_APP_KEY and config.ALI_APP_SECRET and config.ALI_TRACKING_ID):
         return None
     params = {
         "app_key": config.ALI_APP_KEY,
-        "method": "aliexpress.affiliate.link.generate",
+        "method": metodo,
         "timestamp": str(int(time.time() * 1000)),
         "sign_method": "sha256",
-        "promotion_link_type": "0",
-        "source_values": url_limpa,
         "tracking_id": config.ALI_TRACKING_ID,
+        **extra,
     }
     params["sign"] = assinatura_ali(params, config.ALI_APP_SECRET)
     try:
-        r = requests.post(ALI_ENDPOINT, data=params, timeout=20)
+        r = requests.post(ALI_ENDPOINT, data=params, timeout=25)
         dados = r.json()
     except (requests.RequestException, ValueError) as e:
         log.error("AliExpress: falha na requisição: %s", e)
         return None
+    chave = metodo.replace(".", "_") + "_response"
     try:
-        resultado = dados["aliexpress_affiliate_link_generate_response"]["resp_result"]
-        return resultado["result"]["promotion_links"]["promotion_link"][0]["promotion_link"]
-    except (KeyError, IndexError, TypeError):
-        log.error("AliExpress recusou: %s", str(dados)[:500])
+        return dados[chave]["resp_result"]["result"]
+    except (KeyError, TypeError):
+        log.error("AliExpress recusou (%s): %s", metodo, str(dados)[:400])
         return None
+
+
+def link_aliexpress(url_limpa):
+    resultado = chamar_ali("aliexpress.affiliate.link.generate",
+                           {"promotion_link_type": "0", "source_values": url_limpa})
+    try:
+        return resultado["promotion_links"]["promotion_link"][0]["promotion_link"]
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
+def buscar_aliexpress(palavra, quantidade=30):
+    """Produtos em alta do AliExpress para o Brasil, já com link de afiliado."""
+    resultado = chamar_ali("aliexpress.affiliate.hotproduct.query", {
+        "keywords": palavra,
+        "page_no": "1",
+        "page_size": str(quantidade),
+        "sort": "LAST_VOLUME_DESC",
+        "target_currency": "BRL",
+        "target_language": "PT",
+        "ship_to_country": "BR",
+    })
+    try:
+        return resultado["products"]["product"] or []
+    except (KeyError, TypeError):
+        return []
 
 
 GERADORES = {AMAZON: link_amazon, SHOPEE: link_shopee, ALIEXPRESS: link_aliexpress}
