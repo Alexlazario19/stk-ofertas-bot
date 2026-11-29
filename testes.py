@@ -102,6 +102,14 @@ def testa_titulo_canal():
     assert fontes._titulo(["Monitor LG 24 IPS 144Hz", "Corre!"]) == "Monitor LG 24 IPS 144Hz"
 
 
+def testa_link_curto():
+    import random, descricoes
+    m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))
+    assert "🔗 https://s.click.aliexpress.com/e/_abc" in m
+    m = descricoes.montar("Fone", "R$ 10", "Amazon", "https://www.amazon.com.br/dp/X?tag=a-20", rng=random.Random(1))
+    assert "🔗" not in m and 'href="https://www.amazon.com.br/dp/X?tag=a-20"' in m
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("testa_"):

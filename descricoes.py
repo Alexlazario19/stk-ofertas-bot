@@ -44,6 +44,12 @@ CHAMADA_LINK = [
     "🔥 CLIQUE AQUI E APROVEITE",
     "🛍️ TOQUE AQUI PARA VER A OFERTA",
 ]
+CHAMADA_LINK_CURTO = [
+    "👇 Garanta o seu no link:",
+    "🛒 Compre pelo link:",
+    "🔥 Aproveite aqui:",
+    "🛍️ Link da oferta:",
+]
 
 # categoria: (palavras-chave, emoji, frases de gancho)
 CATEGORIAS = [
@@ -208,6 +214,14 @@ def desconto(preco, preco_antigo):
     return 0
 
 
+ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "s.shopee.com.br", "shope.ee", "amzn.to", "a.co")
+
+
+def _link_curto(link):
+    host = re.sub(r"^https?://", "", link).split("/")[0].lower()
+    return host in ENCURTADORES_OFICIAIS
+
+
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
     """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
     e = html.escape
@@ -233,7 +247,12 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random):
         linhas.append(f"🎟️ Use o cupom: <code>{e(cupom)}</code>")
     linhas.append(f"🏬 Vendido na {e(loja)}")
 
-    linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">{rng.choice(CHAMADA_LINK)}</a></b>", ""]
+    if _link_curto(link):
+        # Link curto oficial da loja (AliExpress/Shopee): aparece escrito no post
+        linhas += ["", f"<b>{rng.choice(CHAMADA_LINK_CURTO)}</b>", f"🔗 {e(link)}", ""]
+    else:
+        # Link longo com a ID (Amazon): fica escondido atrás do texto clicável
+        linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">{rng.choice(CHAMADA_LINK)}</a></b>", ""]
     convite = rng.choice(CONVITES)
     linhas += [rng.choice(FECHAMENTOS), convite, "", ASSINATURA]
 

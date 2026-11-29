@@ -123,10 +123,14 @@ def processar(teste=False):
     postadas = 0
     da_busca = 0  # ofertas da busca própria (AliExpress) nesta rodada
     try:
+        dos_canais = 0
         for oferta in coletar():
-            if postadas >= config.MAX_POR_RODADA:
+            # Vagas separadas: MAX_POR_RODADA para os canais e ALI_POR_RODADA para a busca
+            if dos_canais >= config.MAX_POR_RODADA and da_busca >= config.ALI_POR_RODADA:
                 break
             if banco.ja_visto(oferta.id):
+                continue
+            if not oferta.link_afiliado and dos_canais >= config.MAX_POR_RODADA:
                 continue
 
             if oferta.link_afiliado:
@@ -138,6 +142,8 @@ def processar(teste=False):
                     da_busca += 1
             else:
                 resultado = _oferta_de_canal(oferta, banco, ml, teste)
+                if resultado:
+                    dos_canais += 1
             if not resultado:
                 continue
             chave, nome_loja, link_final, imagem = resultado
@@ -158,8 +164,7 @@ def processar(teste=False):
                     banco.marcar(chave, "postado")
                 postadas += 1
                 log.info("Postado: %s", oferta.titulo[:60])
-                if postadas < config.MAX_POR_RODADA:
-                    time.sleep(config.INTERVALO_POSTS)
+                time.sleep(config.INTERVALO_POSTS)
     finally:
         ml.fechar()
     log.info("Rodada terminada: %d oferta(s) %s.", postadas, "simuladas" if teste else "postadas")
