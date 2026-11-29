@@ -90,7 +90,7 @@ CATEGORIAS = [
         "Setup mais completo gastando pouco.",
         "Pra jogar e trabalhar com mais conforto!",
     ]),
-    ("games", ("playstation", "ps5", "ps4", "xbox", "nintendo", "switch", "jogo ", "game"), "🎮", [
+    ("games", ("playstation", "ps5", "ps4", "xbox", "nintendo", "switch", "jogo para", "jogo ps", "jogo xbox", "game"), "🎮", [
         "Gamer que é gamer não deixa passar essa!",
         "Diversão garantida com esse preço!",
         "Bora jogar gastando menos!",
@@ -178,7 +178,7 @@ ELETRONICOS_EXTRA = (
     "lixadeira", "compressor", "lavadora de alta", "soprador", "chave de impacto", "multímetro",
     "multimetro", "elétric", "eletric",
 )
-NAO_ELETRONICOS = ("jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
+NAO_ELETRONICOS = ("jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
                    "faqueiro", "talheres", "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
                    "vinho", "cerveja", "chocolate", "fralda", "papel higiênico")
