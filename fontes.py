@@ -218,9 +218,9 @@ def ler_canal(canal):
 TEMAS_ALIEXPRESS = [
     "fone bluetooth", "smartwatch", "carregador turbo", "power bank", "mouse gamer",
     "teclado mecânico", "headset gamer", "caixa de som bluetooth", "lâmpada led inteligente",
-    "câmera de segurança wifi", "organizador", "ferramentas", "kit chaves de precisão",
-    "suporte celular carro", "cabo usb c", "luminária led", "tv box", "controle bluetooth",
-    "aspirador portátil", "relógio masculino", "mochila", "acessórios cozinha",
+    "câmera de segurança wifi", "ssd nvme", "kit chaves de precisão", "suporte celular carro",
+    "cabo usb c", "tv box", "controle bluetooth", "aspirador portátil", "microfone usb",
+    "webcam full hd", "hub usb c", "fita led rgb", "roteador wifi", "tablet", "mini projetor",
 ]
 
 

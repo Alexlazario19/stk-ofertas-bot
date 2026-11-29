@@ -50,6 +50,7 @@ jobs:
           INTERVALO_POSTS: ${{ vars.INTERVALO_POSTS || '20' }}
           ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '40' }}
           ALI_POR_RODADA: ${{ vars.ALI_POR_RODADA || '1' }}
+          SO_ELETRONICOS: ${{ vars.SO_ELETRONICOS || '1' }}
           ML_ATIVO: "0"
 
       - name: Salvar memória

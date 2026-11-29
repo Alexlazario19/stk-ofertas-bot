@@ -46,6 +46,8 @@ ML_SESSAO = PASTA / "ml_sessao.json"
 
 MAX_POR_RODADA = _int("MAX_POR_RODADA", 3)
 INTERVALO_POSTS = _int("INTERVALO_POSTS", 30)
+# Só posta eletrônicos e parecidos (0 = posta qualquer categoria)
+SO_ELETRONICOS = _txt("SO_ELETRONICOS", "1") == "1"
 POSTAR_OUTRAS_LOJAS = _txt("POSTAR_OUTRAS_LOJAS", "0") == "1"
 
 BANCO = PASTA / "ofertas.db"

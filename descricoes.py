@@ -154,6 +154,31 @@ _GB_SSD = re.compile(r"\b(\d{3,4}|[12])\s?(gb|tb)\s?(?:de\s)?(ssd|nvme|hd|emmc)\
 _GB_RAM = re.compile(r"\b(\d{1,2})\s?gb\b(?!\s?(?:de\s)?(?:ssd|nvme|hd|emmc))(?:\s?(?:de\s)?(?:ram|ddr\d))?", re.I)
 
 
+# Categorias que contam como "eletrônicos e parecidos"
+CATEGORIAS_ELETRONICAS = {"notebook", "monitor", "tv", "audio", "celular", "hardware",
+                          "periferico", "games", "ferramenta", "cozinha"}
+ELETRONICOS_EXTRA = (
+    "carregador", "cabo usb", "usb-c", "usb c", "power bank", "powerbank", "smartwatch",
+    "relógio inteligente", "relogio inteligente", "smartband", "smart band", "câmera", "camera",
+    "drone", "roteador", "wi-fi", "wifi", "alexa", "echo dot", "kindle", "tablet", "ipad",
+    "projetor", "impressora", "pendrive", "pen drive", "cartão de memória", "cartao de memoria",
+    "hd externo", "ssd externo", "lâmpada inteligente", "lampada inteligente", "tomada inteligente",
+    "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
+    "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
+    "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
+)
+NAO_ELETRONICOS = ("ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
+                   "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
+                   "vinho", "cerveja", "chocolate", "fralda", "papel higiênico")
+
+
+def eh_eletronico(titulo):
+    t = f" {titulo.lower()} "
+    if any(p in t for p in NAO_ELETRONICOS):
+        return False
+    return categoria(titulo)[0] in CATEGORIAS_ELETRONICAS or any(p in t for p in ELETRONICOS_EXTRA)
+
+
 def categoria(titulo):
     t = f" {titulo.lower()} "
     for nome, chaves, emoji, frases in CATEGORIAS:

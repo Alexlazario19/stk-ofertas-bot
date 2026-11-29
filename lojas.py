@@ -233,24 +233,33 @@ def assinatura_ali(parametros, secret):
 _encurtados = {}
 
 
-def encurtar(link):
-    """Devolve o link encurtado ou None se nenhum encurtador responder."""
+def encurtar(link, loja=""):
+    """Devolve o link encurtado (com o nome da loja no endereço, quando dá)
+    ou None se nenhum encurtador responder.
+    Ex: https://tinyurl.com/stk-amazon-k3f9x"""
     if link in _encurtados:
         return _encurtados[link]
-    servicos = [
+    import random
+    import string
+    nome = re.sub(r"[^a-z0-9]", "", (loja or "oferta").lower())[:12] or "oferta"
+    sufixo = "".join(random.choices(string.ascii_lowercase + string.digits, k=5))
+    tentativas = [
+        ("https://tinyurl.com/api-create.php", {"url": link, "alias": f"stk-{nome}-{sufixo}"}),
+        ("https://is.gd/create.php", {"format": "simple", "url": link, "shorturl": f"stk_{nome}_{sufixo}"}),
+        # sem apelido, se o apelido for recusado
         ("https://tinyurl.com/api-create.php", {"url": link}),
         ("https://is.gd/create.php", {"format": "simple", "url": link}),
     ]
-    for endereco, params in servicos:
+    for endereco, params in tentativas:
         try:
             r = requests.get(endereco, params=params, timeout=15)
         except requests.RequestException:
             continue
         curto = r.text.strip()
-        if r.status_code == 200 and curto.startswith("https://") and len(curto) < 60:
+        if r.status_code == 200 and curto.startswith("https://") and len(curto) < 70:
             _encurtados[link] = curto
             return curto
-        log.warning("Encurtador %s falhou: %s", endereco.split("/")[2], curto[:120])
+        log.warning("Encurtador %s recusou: %s", endereco.split("/")[2], curto[:120])
     return None
 
 

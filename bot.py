@@ -14,6 +14,7 @@ import time
 import requests
 
 import config
+import descricoes
 import lojas
 import telegram_api
 from banco import Banco
@@ -139,6 +140,11 @@ def processar(teste=False):
                 continue
             if not oferta.link_afiliado and dos_canais >= config.MAX_POR_RODADA:
                 continue
+            if config.SO_ELETRONICOS and not descricoes.eh_eletronico(oferta.titulo):
+                log.info("Pulando '%s' (não é eletrônico)", oferta.titulo[:60])
+                if not teste:
+                    banco.marcar(oferta.id, "ignorado")
+                continue
 
             if oferta.link_afiliado:
                 # Oferta que já veio pronta da API da loja (ex: busca do AliExpress)
@@ -157,7 +163,7 @@ def processar(teste=False):
 
             # Link que aparece escrito no post: encurtado (o original continua
             # sendo usado na prévia da loja)
-            link_visivel = link_final if len(link_final) <= 60 else lojas.encurtar(link_final)
+            link_visivel = link_final if len(link_final) <= 60 else lojas.encurtar(link_final, nome_loja)
             texto = telegram_api.montar_mensagem(
                 oferta.titulo, oferta.preco, nome_loja, link_visivel or link_final,
                 oferta.preco_antigo, oferta.cupom,

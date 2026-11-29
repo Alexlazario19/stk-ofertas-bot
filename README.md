@@ -38,6 +38,7 @@ Com as chaves do AliExpress cadastradas, o bot também pesquisa **produtos em al
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
 | `ALI_DESCONTO_MIN` | Desconto mínimo (%) para postar da busca do AliExpress | 40 |
 | `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 1 |
+| `SO_ELETRONICOS` | `1` posta só eletrônicos e parecidos; `0` posta tudo | 1 |
 
 ## Como usar
 

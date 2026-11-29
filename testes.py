@@ -126,12 +126,22 @@ def testa_encurtador():
         text = "https://tinyurl.com/2abc3def"
     lojas.requests.get, original = (lambda *a, **k: R()), lojas.requests.get
     try:
-        assert lojas.encurtar("https://www.amazon.com.br/dp/X?tag=a-20") == "https://tinyurl.com/2abc3def"
+        assert lojas.encurtar("https://www.amazon.com.br/dp/X?tag=a-20", "Amazon") == "https://tinyurl.com/2abc3def"
     finally:
         lojas.requests.get = original
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "Amazon", "https://tinyurl.com/2abc3def", rng=random.Random(1))
     assert "🔗 https://tinyurl.com/2abc3def" in m and "@STKOFERTAS" in m
+
+
+def testa_eletronicos():
+    import descricoes as d
+    for t in ["Notebook Acer Aspire Go 15", "Fone JBL Tune 520BT", "Carregador Xiaomi 120W",
+              "Smartwatch Amazfit Bip 5", "Air Fryer Mondial 4L", "Esmerilhadeira Bosch 710W"]:
+        assert d.eh_eletronico(t), t
+    for t in ["Pack Ração Úmida Pedigree", "Finish Detergente Lava Louças", "Kit Body Splash Árabe",
+              "Calça Jeans Masculina"]:
+        assert not d.eh_eletronico(t), t
 
 
 def testa_link_curto():
