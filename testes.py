@@ -159,6 +159,20 @@ def testa_discord_markdown():
     assert m == "**OFERTA**\n~~R$ 10~~ `CUPOM1`\n[Compre](https://x.com/?a=1&b=2)", m
 
 
+def testa_agenda():
+    import datetime as dt
+    import agenda, config
+    assert agenda.black_friday(2026) == dt.date(2026, 11, 27)
+    tz = agenda.FUSO
+    assert agenda.modo(dt.datetime(2026, 11, 30, 3, tzinfo=tz)) == "evento"   # Cyber Monday
+    assert agenda.modo(dt.datetime(2026, 12, 1, 3, tzinfo=tz)) == "noite"
+    assert agenda.modo(dt.datetime(2026, 12, 1, 15, tzinfo=tz)) == "normal"
+    assert agenda.modo(dt.datetime(2026, 12, 12, 3, tzinfo=tz)) == "evento"   # 12.12
+    config.DATAS_EVENTO = "2027-07-08..2027-07-10"
+    assert agenda.modo(dt.datetime(2027, 7, 9, 3, tzinfo=tz)) == "evento"     # Prime Day
+    config.DATAS_EVENTO = ""
+
+
 def testa_link_curto():
     import random, descricoes
     m = descricoes.montar("Fone", "R$ 10", "AliExpress", "https://s.click.aliexpress.com/e/_abc", rng=random.Random(1))

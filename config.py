@@ -48,6 +48,14 @@ ML_SESSAO = PASTA / "ml_sessao.json"
 
 MAX_POR_RODADA = _int("MAX_POR_RODADA", 3)
 INTERVALO_POSTS = _int("INTERVALO_POSTS", 30)
+# Horário de silêncio (horário de Brasília) e datas de grandes promoções
+SILENCIO_INICIO = _int("SILENCIO_INICIO", 0)   # 0h
+SILENCIO_FIM = _int("SILENCIO_FIM", 7)         # até 7h
+NOITE_DESCONTO_MIN = _int("NOITE_DESCONTO_MIN", 50)  # % mínimo de desconto de madrugada
+DATAS_EVENTO = _txt("DATAS_EVENTO")  # ex: 2027-07-08..2027-07-10 (Prime Day)
+LIMITE_TOTAL = 0       # 0 = sem limite total por conferência (ajustado pelo modo)
+SILENCIOSO = False     # posts sem som de notificação (ajustado pelo modo)
+DESCONTO_MIN = 0       # desconto mínimo para qualquer oferta (ajustado pelo modo)
 # Só posta eletrônicos e parecidos (0 = posta qualquer categoria)
 SO_ELETRONICOS = _txt("SO_ELETRONICOS", "1") == "1"
 POSTAR_OUTRAS_LOJAS = _txt("POSTAR_OUTRAS_LOJAS", "0") == "1"

@@ -14,6 +14,7 @@ import time
 import requests
 
 import config
+import agenda
 import descricoes
 import discord_api
 import marca
@@ -144,6 +145,12 @@ def processar(teste=False):
                 continue
             if not oferta.link_afiliado and dos_canais >= config.MAX_POR_RODADA:
                 continue
+            if config.LIMITE_TOTAL and postadas >= config.LIMITE_TOTAL:
+                break
+            if config.DESCONTO_MIN:
+                pct = oferta.desconto or descricoes.desconto(oferta.preco, oferta.preco_antigo)
+                if pct < config.DESCONTO_MIN:
+                    continue  # sem marcar: pode sair de dia, se ainda estiver valendo
             if config.SO_ELETRONICOS and not descricoes.eh_eletronico(oferta.titulo):
                 log.info("Pulando '%s' (não é eletrônico)", oferta.titulo[:60])
                 if not teste:
@@ -251,6 +258,18 @@ def main():
         repetir = int(sys.argv[sys.argv.index("--repetir") + 1])
     if "--pausa" in sys.argv:
         pausa = int(sys.argv[sys.argv.index("--pausa") + 1])
+    m = agenda.modo()
+    if m == "noite":
+        # Madrugada: 1 conferência, no máximo 1 oferta, só desconto alto e sem som
+        repetir = 1
+        config.LIMITE_TOTAL = 1
+        config.DESCONTO_MIN = config.NOITE_DESCONTO_MIN
+        config.SILENCIOSO = True
+    elif m == "evento":
+        # Época de promoção: mais ofertas por conferência
+        config.MAX_POR_RODADA += 1
+        config.ALI_POR_RODADA += 1
+    log.info("Modo de postagem: %s", m)
     try:
         for i in range(repetir):
             if i:

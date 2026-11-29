@@ -52,6 +52,10 @@ jobs:
           ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '40' }}
           ALI_POR_RODADA: ${{ vars.ALI_POR_RODADA || '1' }}
           SO_ELETRONICOS: ${{ vars.SO_ELETRONICOS || '1' }}
+          SILENCIO_INICIO: ${{ vars.SILENCIO_INICIO || '0' }}
+          SILENCIO_FIM: ${{ vars.SILENCIO_FIM || '7' }}
+          NOITE_DESCONTO_MIN: ${{ vars.NOITE_DESCONTO_MIN || '50' }}
+          DATAS_EVENTO: ${{ vars.DATAS_EVENTO }}
           ML_ATIVO: "0"
 
       - name: Salvar memória

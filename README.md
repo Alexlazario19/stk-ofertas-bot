@@ -39,6 +39,9 @@ Com as chaves do AliExpress cadastradas, o bot também pesquisa **produtos em al
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
 | `ALI_DESCONTO_MIN` | Desconto mínimo (%) para postar da busca do AliExpress | 40 |
 | `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 1 |
+| `SILENCIO_INICIO` / `SILENCIO_FIM` | Horário de silêncio (Brasília): 1 post por execução, só desconto alto, sem som | 0 / 7 |
+| `NOITE_DESCONTO_MIN` | Desconto mínimo (%) para postar no horário de silêncio | 50 |
+| `DATAS_EVENTO` | Datas extras de promoção (ex: `2027-07-08..2027-07-10` para o Prime Day). Black Friday até Cyber Monday, 11/11, 12/12 e 15/03 já estão inclusas | — |
 | `SO_ELETRONICOS` | `1` posta só eletrônicos e parecidos; `0` posta tudo | 1 |
 
 ## Como usar

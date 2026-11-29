@@ -35,8 +35,9 @@ def limpar_titulo(titulo, limite=110):
 
 
 def postar(texto, imagem="", link=""):
+    silencio = {"disable_notification": True} if config.SILENCIOSO else {}
     if imagem:
-        dados = {"chat_id": config.TELEGRAM_CANAL, "caption": texto, "parse_mode": "HTML"}
+        dados = {"chat_id": config.TELEGRAM_CANAL, "caption": texto, "parse_mode": "HTML", **silencio}
         if isinstance(imagem, bytes):
             ok = _chamar("sendPhoto", dados, {"photo": ("produto.jpg", imagem, "image/jpeg")})
         else:
@@ -44,7 +45,7 @@ def postar(texto, imagem="", link=""):
         if ok:
             return True
         log.info("Imagem falhou, mandando só o texto.")
-    dados = {"chat_id": config.TELEGRAM_CANAL, "text": texto, "parse_mode": "HTML"}
+    dados = {"chat_id": config.TELEGRAM_CANAL, "text": texto, "parse_mode": "HTML", **silencio}
     if link:
         # Prévia grande do produto (foto da própria loja) em cima do texto
         dados["link_preview_options"] = {
