@@ -318,11 +318,11 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
     pct = desconto(preco, preco_antigo)
     if pct:
         linhas.append(f"❌ De <s>{e(preco_antigo)}</s>")
-        linhas.append(f"💸 Por apenas <b>{e(preco)}</b>  🔻{pct}% OFF")
+        linhas.append(f"💸 Por apenas <code>{e(preco)}</code>  <b>🔻{pct}% OFF</b>")
     elif preco:
-        linhas.append(f"💸 Por apenas <b>{e(preco)}</b>")
+        linhas.append(f"💸 Por apenas <code>{e(preco)}</code>")
     if preco_app:
-        linhas.append(f"📱 No app: <b>{e(preco_app)}</b>")
+        linhas.append(f"📱 No app: <code>{e(preco_app)}</code>")
     if loja == "AliExpress":
         if moedas:
             linhas.append(f"🪙 + {moedas} moedas no app")
@@ -335,7 +335,7 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
     if cupom == "*":
         linhas.append("🎟️ Ative o cupom na página do produto")
     elif cupom and cupom_texto:
-        final = f" → fica <b>{e(preco_cupom)}</b>" if preco_cupom else ""
+        final = f" → fica <code>{e(preco_cupom)}</code>" if preco_cupom else ""
         linhas.append(f"🎟️ Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
     elif cupom:
         linhas.append(f"🎟️ Use o cupom: <code>{e(cupom)}</code>")
