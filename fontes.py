@@ -117,12 +117,22 @@ def _linhas(html_msg):
 
 
 def _titulo(linhas):
-    for linha in linhas:
+    """Nome do produto: entre as primeiras linhas de texto, a mais descritiva.
+    Evita pegar chamadas do canal de origem como "Precinho Black Label"."""
+    candidatas = []
+    for linha in linhas[:6]:
         if "http" in linha or len(re.findall(r"[A-Za-zÀ-ú]", linha)) < 4:
             continue
+        if re.search(r"R\$|cupom|off\b|%", linha, re.I) and len(linha.split()) < 6:
+            continue  # linha de preço/cupom
         # tira emojis e símbolos do começo ("🔥🔥 Fone..." -> "Fone...")
-        return re.sub(r"^[^\wÀ-ú]+", "", linha)[:150]
-    return ""
+        candidatas.append(re.sub(r"^[^\wÀ-ú]+", "", linha)[:150])
+        if len(candidatas) == 3:
+            break
+    if not candidatas:
+        return ""
+    # nomes de produto são longos e trazem marca/modelo/números
+    return max(candidatas, key=lambda l: len(l.split()) + 2 * bool(re.search(r"\d", l)))
 
 
 def _escolher_link(hrefs):

@@ -95,6 +95,13 @@ def testa_descricoes():
     assert "alexlazario19" not in h.unescape(r.sub(r"<[^>]+>", "", m))  # ...mas a ID não aparece no texto
 
 
+def testa_titulo_canal():
+    import fontes
+    linhas = ["🚨 Precinho Black Label", "HEPTA WORLD Ventilador de Coluna 40cm 3 Velocidades", "R$ 199"]
+    assert fontes._titulo(linhas).startswith("HEPTA WORLD"), fontes._titulo(linhas)
+    assert fontes._titulo(["Monitor LG 24 IPS 144Hz", "Corre!"]) == "Monitor LG 24 IPS 144Hz"
+
+
 if __name__ == "__main__":
     for nome, f in list(globals().items()):
         if nome.startswith("testa_"):
