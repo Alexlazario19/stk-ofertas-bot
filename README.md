@@ -1,6 +1,6 @@
 # Bot do STK OFERTAS
 
-Bot que, a cada ~10 minutos, roda sozinho no **GitHub Actions** (grátis):
+Bot que, a cada ~2,5 minutos (2 conferências a cada execução de 5 min), roda sozinho no **GitHub Actions** (grátis):
 
 1. lê as ofertas mais recentes de canais públicos de promoção do Telegram;
 2. descobre o produto por trás de cada link (inclusive encurtadores como `link.amazon` e `amzn.to`);
@@ -30,7 +30,7 @@ Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cad
 
 | Nome | O que faz | Padrão |
 |---|---|---|
-| `MAX_POR_RODADA` | Quantas ofertas no máximo por rodada | 3 |
+| `MAX_POR_RODADA` | Quantas ofertas no máximo por conferência | 2 |
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
 
 ## Como usar

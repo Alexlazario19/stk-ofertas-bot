@@ -2,7 +2,7 @@ name: Bot de ofertas
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # a cada 10 minutos (o GitHub pode atrasar alguns minutos)
+    - cron: "*/5 * * * *"    # a cada 5 min, o mínimo do GitHub (pode atrasar em horário de pico)
   workflow_dispatch:          # botão "Run workflow" para rodar na hora
 
 concurrency:
@@ -32,7 +32,8 @@ jobs:
           restore-keys: ofertas-db-
 
       - name: Rodar o bot
-        run: python bot.py
+        # 2 rodadas por execução, com 2,5 min de intervalo: confere as fontes a cada ~2,5 min
+        run: python bot.py --repetir 2 --pausa 150
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
@@ -45,7 +46,7 @@ jobs:
           ALI_TRACKING_ID: ${{ secrets.ALI_TRACKING_ID }}
           CANAIS_FONTE: ${{ secrets.CANAIS_FONTE }}
           FEEDS: ${{ vars.FEEDS }}
-          MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '3' }}
+          MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '2' }}
           INTERVALO_POSTS: ${{ vars.INTERVALO_POSTS || '20' }}
           ML_ATIVO: "0"
 

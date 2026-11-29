@@ -192,8 +192,18 @@ def main():
     except BlockingIOError:
         log.info("Outra rodada ainda está em andamento; saindo.")
         return
+    # --repetir N --pausa S: faz N rodadas seguidas com S segundos entre elas
+    # (o GitHub só agenda a cada 5 min; assim o bot confere as fontes mais vezes)
+    repetir, pausa = 1, 150
+    if "--repetir" in sys.argv:
+        repetir = int(sys.argv[sys.argv.index("--repetir") + 1])
+    if "--pausa" in sys.argv:
+        pausa = int(sys.argv[sys.argv.index("--pausa") + 1])
     try:
-        processar(teste)
+        for i in range(repetir):
+            if i:
+                time.sleep(pausa)
+            processar(teste)
     except Exception as e:
         log.exception("Erro inesperado")
         if not teste:
