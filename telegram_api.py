@@ -52,12 +52,10 @@ def postar(texto, imagem="", link=""):
         if ok:
             return True
         log.info("Imagem falhou, mandando só o texto.")
-    dados = {"chat_id": config.TELEGRAM_CANAL, "text": texto, "parse_mode": "HTML", **silencio}
-    if link:
-        # Prévia grande do produto (foto da própria loja) em cima do texto
-        dados["link_preview_options"] = {
-            "url": link, "prefer_large_media": True, "show_above_text": True,
-        }
+    dados = {
+        "chat_id": config.TELEGRAM_CANAL, "text": texto, "parse_mode": "HTML",
+        "link_preview_options": {"is_disabled": True}, **silencio,
+    }
     return _chamar("sendMessage", dados)
 
 
