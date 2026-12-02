@@ -11,6 +11,8 @@ import logging
 import re
 import sys
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -175,7 +177,7 @@ def processar(teste=False):
     da_busca = 0  # ofertas da busca própria (AliExpress) nesta rodada
     try:
         dos_canais = 0
-        ofertas = coletar()
+        ofertas = coletar(banco)
         for cupom, canal, loja_cupom in CUPONS_VISTOS:
             banco.guardar_cupom(cupom, canal, loja_cupom)
         validos = banco.cupons_validos()
@@ -186,9 +188,16 @@ def processar(teste=False):
                 break
             if banco.ja_visto(oferta.id):
                 continue
+            loja_analise = oferta.loja or lojas.identificar_loja(oferta.link) or "desconhecida"
+            categoria_analise = descricoes.categoria(oferta.titulo)[0]
+
+            def analisar(situacao):
+                if not teste:
+                    banco.registrar_analise(oferta.id, loja_analise, categoria_analise, situacao)
             # O mesmo produto às vezes aparece em anúncios diferentes com o mesmo nome
             chave_nome = "nome:" + re.sub(r"[^a-z0-9]", "", oferta.titulo.lower())[:60]
             if banco.produto_recente(chave_nome, dias=1):
+                analisar("repetida")
                 if not teste:
                     banco.marcar(oferta.id, "repetido")
                 continue
@@ -200,12 +209,15 @@ def processar(teste=False):
             pct = oferta.desconto or descricoes.desconto(oferta.preco, oferta.preco_antigo)
             valor = descricoes._valor(oferta.preco) if oferta.preco else 0
             if (valor and valor < config.PRECO_MIN) or (oferta.preco_antigo and pct < config.DESCONTO_MIN_CANAIS):
+                analisar("preço ou desconto abaixo do filtro")
                 if not teste:
                     banco.marcar(oferta.id, "fraca")
                 continue
             if config.DESCONTO_MIN and pct < config.DESCONTO_MIN:
+                analisar("abaixo do mínimo configurado")
                 continue  # sem marcar: pode sair de dia, se ainda estiver valendo
             if config.SO_ELETRONICOS and not descricoes.eh_eletronico(oferta.titulo):
+                analisar("fora do nicho")
                 log.info("Pulando '%s' (não é eletrônico)", oferta.titulo[:60])
                 if not teste:
                     banco.marcar(oferta.id, "ignorado")
@@ -223,6 +235,7 @@ def processar(teste=False):
                 if resultado:
                     dos_canais += 1
             if not resultado:
+                analisar("link ou duplicidade não passou")
                 continue
             chave, nome_loja, link_final, imagem = resultado
 
@@ -238,13 +251,18 @@ def processar(teste=False):
                     cupom = ""
                 if not cupom or cupom == "*":
                     cupons_dia = [c for c, _, _ in validos][:2]
+            preco, preco_antigo = oferta.preco, oferta.preco_antigo
+            preco_pix, parcelas = oferta.preco_pix, oferta.parcelas
             texto = telegram_api.montar_mensagem(
-                oferta.titulo, oferta.preco, nome_loja, link_visivel or link_final,
-                oferta.preco_antigo, cupom, oferta.preco_app,
+                oferta.titulo, preco, nome_loja, link_visivel or link_final,
+                preco_antigo, cupom, oferta.preco_app,
                 oferta.cupom_texto, oferta.preco_cupom,
                 moedas=oferta.moedas, cupons_dia=cupons_dia,
                 prime=lojas.link_prime(banco) if nome_loja == lojas.AMAZON else "",
-                preco_pix=oferta.preco_pix, parcelas=oferta.parcelas,
+                preco_pix=preco_pix, parcelas=parcelas,
+                cupom_instrucao=oferta.cupom_instrucao,
+                tributos_inclusos=oferta.tributos_inclusos,
+                preco_historico=oferta.preco_historico,
             )
             if teste:
                 foto = (f"{len(imagem)//1024} KB da loja" if isinstance(imagem, bytes)
@@ -262,6 +280,11 @@ def processar(teste=False):
                 banco.marcar(chave_nome, "postado")
                 if chave:
                     banco.marcar(chave, "postado")
+                banco.registrar_publicacao(
+                    nome_loja, descricoes.categoria(oferta.titulo)[0], oferta.titulo,
+                    chave or oferta.id, preco, preco_antigo, oferta.preco_historico,
+                )
+                analisar("publicada")
                 postadas += 1
                 log.info("Postado: %s", oferta.titulo[:60])
                 time.sleep(config.INTERVALO_POSTS)
@@ -304,7 +327,30 @@ def verificar():
     print("\nTudo certo!" if ok else "\nCorrija os itens com ❌ e rode de novo.")
 
 
+def relatorio():
+    """Mostra volume publicado e decisões dos filtros sem chamar APIs externas."""
+    banco = Banco()
+    for dias in (7, 30):
+        print(f"\nPUBLICAÇÕES CONFIRMADAS — últimos {dias} dias")
+        linhas = banco.relatorio_publicacoes(dias)
+        if not linhas:
+            print("  Nenhuma publicação registrada nesse período.")
+        for loja, categoria, quantidade, ultimo in linhas:
+            quando = datetime.fromtimestamp(ultimo, ZoneInfo("America/Sao_Paulo")).strftime("%d/%m %H:%M")
+            print(f"  {loja} | {categoria}: {quantidade} | última: {quando}")
+    print("\nOFERTAS QUE CHEGARAM AOS FILTROS FINAIS — últimos 7 dias")
+    situacoes = banco.resumo_analises(7)
+    if not situacoes:
+        print("  Sem dados de filtro nesse período.")
+    for loja, categoria, situacao, quantidade in situacoes:
+        print(f"  {loja} | {categoria} | {situacao}: {quantidade}")
+    print("\nCliques e vendas ficam nos painéis de afiliado; este relatório mede o que o bot publicou e filtrou.")
+
+
 def main():
+    if "--relatorio" in sys.argv:
+        relatorio()
+        return
     if "--verificar" in sys.argv:
         verificar()
         return
@@ -359,3 +405,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
