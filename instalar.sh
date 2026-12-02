@@ -21,8 +21,8 @@ if [ ! -f .env ]; then
   echo "==> Criei o arquivo .env. Preencha com: nano .env"
 fi
 
-echo "==> Agendando o bot para rodar a cada 10 minutos..."
-LINHA="*/10 * * * * cd $PASTA && .venv/bin/python bot.py >> $PASTA/bot.log 2>&1"
+echo "==> Agendando o bot para rodar a cada 5 minutos..."
+LINHA="*/5 * * * * cd $PASTA && .venv/bin/python bot.py >> $PASTA/bot.log 2>&1"
 ( crontab -l 2>/dev/null | grep -v "bot.py" ; echo "$LINHA" ) | crontab -
 
 echo
@@ -31,3 +31,4 @@ echo "  1. nano .env                         (preencha seus dados)"
 echo "  2. .venv/bin/python bot.py --verificar"
 echo "  3. .venv/bin/python bot.py --teste   (simula sem postar)"
 echo "  Para ver o que o bot está fazendo:  tail -f bot.log"
+
