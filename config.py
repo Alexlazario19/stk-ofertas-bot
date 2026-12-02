@@ -39,7 +39,7 @@ ALI_APP_SECRET = _txt("ALI_APP_SECRET")
 ALI_TRACKING_ID = _txt("ALI_TRACKING_ID")
 # Busca própria de produtos em alta no AliExpress (além dos canais)
 ALI_BUSCA = _txt("ALI_BUSCA", "1") == "1" and bool(_txt("ALI_APP_KEY"))
-ALI_DESCONTO_MIN = _int("ALI_DESCONTO_MIN", 10)  # queda mínima real vs. histórico próprio
+ALI_DESCONTO_MIN = _int("ALI_DESCONTO_MIN", 7)  # queda mínima real vs. histórico próprio
 ALI_BUSCAS_POR_RODADA = _int("ALI_BUSCAS_POR_RODADA", 2)  # temas pesquisados em cada rodada
 ALI_POR_RODADA = _int("ALI_POR_RODADA", 2)  # quantas ofertas da busca por rodada
 
@@ -60,7 +60,7 @@ DESCONTO_MIN = 0       # desconto mínimo para qualquer oferta (ajustado pelo mo
 # Filtro de qualidade: só ofertas que valem a pena
 PRECO_MIN = _int("PRECO_MIN", 30)              # ignora produtos abaixo de R$ X
 DESCONTO_MIN_CANAIS = _int("DESCONTO_MIN_CANAIS", 20)  # % mínimo quando o canal informa o preço antigo
-ALI_VENDAS_MIN = _int("ALI_VENDAS_MIN", 50)  # vendas mínimas na busca do AliExpress
+ALI_VENDAS_MIN = _int("ALI_VENDAS_MIN", 20)  # vendas mínimas na busca do AliExpress
 # Intervalo mínimo entre posts de "CUPONS ALIEXPRESS ATIVOS"
 CUPONS_INTERVALO_HORAS = _int("CUPONS_INTERVALO_HORAS", 4)
 # Só posta eletrônicos e parecidos (0 = posta qualquer categoria)
