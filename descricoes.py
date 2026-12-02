@@ -13,28 +13,24 @@ ASSINATURA = "📢 <b>STK OFERTAS</b>\n🚀 Mais ofertas e cupons: https://t.me/
 LIMITE = 1000  # margem abaixo dos 1024 do Telegram
 
 CHAMADAS = [
-    "🔥🔥 OFERTA QUENTE 🔥🔥",
-    "⚡ PREÇO DESPENCOU ⚡",
-    "💥 ACHADO DO DIA 💥",
-    "🚨 ALERTA DE PROMOÇÃO 🚨",
-    "🤑 BARATO DEMAIS 🤑",
-    "📉 MENOR PREÇO 📉",
-    "🎯 OFERTA CERTEIRA 🎯",
-    "😱 OLHA ESSE PREÇO 😱",
+    "🛍️ DESTAQUE DE PRODUTO",
+    "📌 OFERTA PARA CONFERIR",
+    "🔎 PREÇO ATUAL DO ANÚNCIO",
+    "💻 DESTAQUE PARA O SETUP",
 ]
 
 # Texto clicável do link: a ID de afiliado fica dentro do link, sem aparecer no post
 CHAMADA_LINK = [
-    "👉 CLIQUE AQUI E GARANTA O SEU",
-    "🛒 CLIQUE AQUI PARA COMPRAR",
-    "🔥 CLIQUE AQUI E APROVEITE",
-    "🛍️ TOQUE AQUI PARA VER A OFERTA",
+    "👉 VER PRODUTO E CONDIÇÕES",
+    "🛒 CONFERIR NO ANÚNCIO",
+    "🔎 ABRIR PRODUTO",
+    "🛍️ VER DETALHES",
 ]
 CHAMADA_LINK_CURTO = [
-    "👇 Garanta o seu no link:",
-    "🛒 Compre pelo link:",
-    "🔥 Aproveite aqui:",
-    "🛍️ Link da oferta:",
+    "👇 Ver produto:",
+    "🛒 Conferir anúncio:",
+    "🔎 Abrir produto:",
+    "🛍️ Detalhes no link:",
 ]
 
 # categoria: (palavras-chave, emoji, frases de gancho)
@@ -161,9 +157,12 @@ ELETRONICOS_EXTRA = (
     "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
     "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
     "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
-    "cadeira gamer", "cadeira ergon", "cadeira escritório", "cadeira escritorio",
-    "cadeira reclinável", "cadeira reclinavel", "mesa gamer",
-    "gpu", "placa de vídeo", "placa de video",
+    "gpu", "placa de vídeo", "placa de video", "cadeira gamer", "cadeira ergon",
+    "cadeira escritório", "cadeira escritorio", "cadeira reclinável", "cadeira reclinavel",
+    "mesa gamer", "automação residencial", "automacao residencial", "tomada smart",
+    "interruptor inteligente", "controle infravermelho wifi", "sensor inteligente",
+    "relé smart", "rele smart", "fechadura inteligente", "lâmpada compatível com alexa",
+    "lampada compativel com alexa",
     "painel solar", "placa solar", "energia solar", "inversor", "bateria", "pilha recarregável",
     # eletroportáteis e eletrodomésticos
     "air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica", "liquidificador",
@@ -289,57 +288,54 @@ def _link_curto(link):
 
 def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, preco_app="",
            cupom_texto="", preco_cupom="", moedas=0, cupons_dia=(), prime="",
-           preco_pix="", parcelas=""):
-    """Legenda completa do post (cabe no limite de 1024 caracteres de foto)."""
+           preco_pix="", parcelas="", cupom_instrucao="", tributos_inclusos=False,
+           preco_historico=""):
+    """Oferta direta: preço e condições primeiro, sem urgência ou desconto inventado."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
-    linhas = [f"<b>{rng.choice(CHAMADAS)}</b>", "", f"{emoji} <b>{e(nome_curto(titulo))}</b>", ""]
-    linhas.append(f"<i>{rng.choice(frases)}</i>")
-
+    linhas = [f"{emoji} <b>{e(nome_curto(titulo))}</b>"]
     itens = destaques(titulo)
     if itens:
-        linhas.append("")
-        linhas += [f"✅ {e(i)}" for i in itens]
+        linhas += [f"• {e(i)}" for i in itens[:2]]
 
-    linhas.append("")
-    pct = desconto(preco, preco_antigo)
-    if pct:
-        linhas.append(f"❌ De <s>{e(preco_antigo)}</s>")
-        linhas.append(f"✅ <code>{e(preco)}</code> 😱😱  <b>🔻{pct}% OFF</b>")
+    if preco_pix and preco_pix != preco:
+        linhas.append(f"💵 <b>{e(preco_pix)}</b> no Pix")
+        if preco:
+            linhas.append(f"💳 {e(preco)} em outras formas de pagamento")
     elif preco:
-        linhas.append(f"✅ <code>{e(preco)}</code> 😱😱")
-    if preco_pix:
-        linhas.append(f"🟢 No Pix: <code>{e(preco_pix)}</code>")
+        linhas.append(f"💵 Preço anunciado: <b>{e(preco)}</b>")
+    if loja == "AliExpress" and preco_historico:
+        linhas.append(f"📊 {e(preco_historico)} no histórico observado pelo STK")
     if preco_app:
-        linhas.append(f"📱 No app: <code>{e(preco_app)}</code>")
+        linhas.append(f"📱 No app: <b>{e(preco_app)}</b>")
     if parcelas:
-        linhas.append(f"💳 {e(parcelas)}")
+        linhas.append(f"💳 Parcelamento: {e(parcelas)}")
     if loja == "AliExpress":
-        if moedas:
-            linhas.append(f"🪙 + {moedas} moedas no app")
+        if tributos_inclusos:
+            linhas.append("🇧🇷 Impostos informados como incluídos no preço")
         else:
-            linhas.append("🪙 Use suas moedas no app para descontar ainda mais")
-        if cupons_dia and (not cupom or cupom == "*"):
-            codigos = " ou ".join(f"<code>{e(c)}</code>" for c in cupons_dia)
-            linhas.append(f"🏷 Cupons do dia: {codigos}")
-            cupom = ""
-    if cupom == "*":
-        linhas.append("🏷 Ative o cupom na página do produto")
+            linhas.append("🧾 Confira o total com impostos no carrinho antes de pagar")
+        if moedas:
+            linhas.append(f"🪙 {moedas} moedas indicadas no app")
+    if cupom_instrucao:
+        linhas.append(f"🏷️ Como aplicar: {e(cupom_instrucao)}")
+    elif cupom == "*":
+        linhas.append("🏷️ Ative o cupom na página do produto")
     elif cupom and cupom_texto:
-        final = f" → fica <code>{e(preco_cupom)}</code>" if preco_cupom else ""
-        linhas.append(f"🏷 Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
+        final = f" — estimativa: <b>{e(preco_cupom)}</b>" if preco_cupom else ""
+        linhas.append(f"🏷️ Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
     elif cupom:
-        linhas.append(f"🏷 Use o cupom: <code>{e(cupom)}</code>")
+        linhas.append(f"🏷️ Use o cupom: <code>{e(cupom)}</code>")
 
     if _link_curto(link):
-        linhas += ["", f"🛒 {e(link)}"]
+        linhas += ["", f"🔗 Ver oferta: {e(link)}"]
     else:
-        linhas += ["", f"<b><a href=\"{e(link, quote=True)}\">{rng.choice(CHAMADA_LINK)}</a></b>"]
+        linhas += ["", f"🔗 <a href=\"{e(link, quote=True)}\">Abrir anúncio</a>"]
 
     if prime:
-        linhas.append(f"👑 Frete grátis com Prime (30 dias grátis): {e(prime)}")
+        linhas.append(f"👑 Conheça o teste grátis do Prime: {e(prime)}")
 
-    linhas += ["", ASSINATURA]
+    linhas += ["", "ℹ️ Preço e disponibilidade podem mudar. Confira no anúncio.", ASSINATURA]
 
     # Legenda de foto no Telegram: no máximo 1024 caracteres visíveis
     def tamanho():
@@ -351,3 +347,4 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
     if tamanho() > LIMITE:
         linhas = [l for l in linhas if not l.startswith("<i>")]
     return "\n".join(linhas)
+
