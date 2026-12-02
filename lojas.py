@@ -4,6 +4,7 @@ Amazon, Shopee e AliExpress são resolvidas aqui.
 O Mercado Livre fica em mercadolivre.py, porque precisa do navegador.
 """
 import hashlib
+from html import unescape as _html_unescape
 import hmac
 import json
 import logging
@@ -141,33 +142,68 @@ def dados_produto(loja, url_limpa):
     return _html.unescape(titulo), imagem
 
 
-def foto_produto(loja, url_limpa):
-    """Baixa a foto oficial do produto direto da loja. Retorna os bytes da
-    imagem (JPEG) ou None. Na Amazon usa o endereço público de imagens por
-    ASIN, que funciona mesmo quando a página do produto pede captcha."""
-    if loja != AMAZON:
+def _baixar_imagem(url):
+    if not url:
         return None
-    m = re.search(r"/dp/([A-Z0-9]{10})", url_limpa)
-    if not m:
+    try:
+        r = _sessao.get(url, timeout=(3, 8))
+    except requests.RequestException:
         return None
-    asin = m.group(1)
-    candidatas = [
-        f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_SL1000_.jpg",
-        f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_.jpg",
-        f"https://images-na.ssl-images-amazon.com/images/P/{asin}.01.LZZZZZZZ.jpg",
-    ]
-    for url in candidatas:
-        try:
-            r = _sessao.get(url, timeout=(3, 6))
-        except requests.RequestException:
-            continue
-        tipo = r.headers.get("content-type", "")
-        # A Amazon devolve um GIF de 1 pixel quando não tem a foto
-        if r.status_code == 200 and tipo.startswith("image/jp") and len(r.content) > 2000:
-            return r.content
+    if r.status_code == 200 and r.headers.get("content-type", "").lower().startswith("image/") and len(r.content) > 2000:
+        return r.content
     return None
 
 
+def _foto_open_graph(url):
+    try:
+        r = _sessao.get(url, timeout=(4, 8))
+    except requests.RequestException:
+        return None
+    if r.status_code != 200 or "captcha" in r.text[:20000].lower():
+        return None
+    for tag in re.findall(r"<meta\\b[^>]*>", r.text[:500000], re.I):
+        if not re.search(r"(?:property|name)\\s*=\\s*['\\\"]og:image(?:\\:secure_url)?['\\\"]", tag, re.I):
+            continue
+        m = re.search(r"content\\s*=\\s*['\\\"]([^'\\\"]+)", tag, re.I)
+        if m:
+            foto = _baixar_imagem(_html_unescape(m.group(1)))
+            if foto:
+                return foto
+    return None
+
+
+def foto_produto(loja, url_limpa):
+    """Baixa uma foto do anúncio para publicar sem a prévia automática do link."""
+    if loja == AMAZON:
+        m = re.search(r"/dp/([A-Z0-9]{10})", url_limpa)
+        if m:
+            asin = m.group(1)
+            candidatas = [
+                f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_SL1000_.jpg",
+                f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_.jpg",
+                f"https://images-na.ssl-images-amazon.com/images/P/{asin}.01.LZZZZZZZ.jpg",
+            ]
+            for imagem_url in candidatas:
+                foto = _baixar_imagem(imagem_url)
+                if foto:
+                    return foto
+    elif loja == ALIEXPRESS:
+        m = re.search(r"/item/(\d+)\.html", url_limpa)
+        if m:
+            produto = chamar_ali(
+                "aliexpress.affiliate.productdetail.get",
+                {"product_ids": m.group(1), "fields": "product_main_image_url",
+                 "target_currency": "BRL", "target_language": "PT", "country": "BR"},
+            )
+            try:
+                produtos = produto["products"]["product"] or []
+            except (KeyError, TypeError):
+                produtos = []
+            for item in produtos:
+                foto = _baixar_imagem(item.get("product_main_image_url", ""))
+                if foto:
+                    return foto
+    return _foto_open_graph(url_limpa)
 # ----------------------------------------------------------------------------
 # Amazon: basta acrescentar a tag
 # ----------------------------------------------------------------------------
