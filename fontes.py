@@ -425,11 +425,22 @@ def ofertas_aliexpress(banco=None):
 
     if not config.ALI_BUSCA:
         return []
-    # Muda o tema a cada execução do agendador (a cada ~10 min).
-    tema = TEMAS_ALIEXPRESS[int(time.time() // 600) % len(TEMAS_ALIEXPRESS)]
+    # Pesquisa dois temas por rodada; assim aumenta a cobertura e o histórico
+    # dos produtos sem depender de repetir uma consulta por muitas horas.
+    quantidade_temas = max(1, min(config.ALI_BUSCAS_POR_RODADA, len(TEMAS_ALIEXPRESS)))
+    rodada = int(time.time() // 600)
+    inicio = (rodada * quantidade_temas) % len(TEMAS_ALIEXPRESS)
+    temas = [TEMAS_ALIEXPRESS[(inicio + i) % len(TEMAS_ALIEXPRESS)]
+             for i in range(quantidade_temas)]
+    produtos = {}
+    for tema in temas:
+        for produto in buscar_aliexpress(tema):
+            produto_id = str(produto.get("product_id") or "").strip()
+            if produto_id:
+                produtos.setdefault(produto_id, produto)
     ofertas = []
     sem_historico_ou_cupom = 0
-    for p in buscar_aliexpress(tema):
+    for p in produtos.values():
         try:
             nota = float(str(p.get("evaluate_rate", "0")).rstrip("%") or 0)
             venda = float(p.get("target_sale_price") or 0)
@@ -488,8 +499,8 @@ def ofertas_aliexpress(banco=None):
             preco_historico=(f"{desconto}% {historico['descricao']}" if historico_bom else ""),
         ))
     ofertas.sort(key=lambda o: (o.vendas, o.desconto), reverse=True)
-    log.info("%d ofertas confirmadas no AliExpress (tema: %s; %d aguardando histórico ou cupom elegível)",
-             len(ofertas), tema, sem_historico_ou_cupom)
+    log.info("%d ofertas confirmadas no AliExpress (temas: %s; %d aguardando histórico ou cupom elegível)",
+             len(ofertas), ", ".join(temas), sem_historico_ou_cupom)
     return ofertas
 
 
