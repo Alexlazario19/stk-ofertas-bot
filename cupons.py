@@ -73,6 +73,20 @@ def extrair(texto):
     return list(achados.values())
 
 
+def instrucao(texto):
+    """Preserva uma combinação de cupons e alternativas como veio na oferta."""
+    for grupo in _LISTA.findall(texto):
+        grupo = re.split(
+            r"\s*\+\s*(?:\d+\s*)?moedas?\b.*$", grupo, maxsplit=1,
+            flags=re.I,
+        )[0].strip(" +,\n\t")
+        codigos = [c.upper() for c in _CODIGO.findall(grupo) if _valido(c.upper())]
+        if len(codigos) >= 2:
+            return re.sub(r"\s+", " ", grupo)
+    return ""
+
+
 def moedas(texto):
     m = _MOEDAS.search(texto)
     return int(m.group(1)) if m else 0
+
