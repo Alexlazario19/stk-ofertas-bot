@@ -49,6 +49,15 @@ def postar(texto, imagem="", link=""):
             ok = _chamar("sendPhoto", dados, {"photo": ("produto.jpg", imagem, "image/jpeg")})
         else:
             ok = _chamar("sendPhoto", {**dados, "photo": imagem})
+            if not ok and isinstance(imagem, str):
+                # Alguns hosts recusam a leitura direta da foto pelo Telegram.
+                # Baixa a imagem na VPS e reenvia como arquivo.
+                try:
+                    r = requests.get(imagem, headers={"User-Agent": config.USER_AGENT}, timeout=(5, 15))
+                    if r.status_code == 200 and r.headers.get("content-type", "").lower().startswith("image/") and len(r.content) > 2000:
+                        ok = _chamar("sendPhoto", dados, {"photo": ("produto.jpg", r.content, "image/jpeg")})
+                except requests.RequestException as e:
+                    log.warning("Não consegui baixar a foto para reenviar: %s", e)
         if ok:
             return True
         log.info("Imagem falhou, mandando só o texto.")
