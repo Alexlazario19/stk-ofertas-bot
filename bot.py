@@ -128,8 +128,12 @@ def _oferta_de_canal(oferta, banco, ml, teste):
         if not teste and not (loja == lojas.MERCADO_LIVRE and ml.desligado):
             banco.marcar(oferta.id, "falhou")
         return None
-    # Foto oficial do produto, baixada da própria loja
-    return chave, loja, link_final, lojas.foto_produto(loja, url_limpa)
+    # Prefere a foto oficial; se a loja bloquear o acesso, aproveita a imagem
+    # já capturada do post de origem para não publicar a oferta sem foto.
+    foto = lojas.foto_produto(loja, url_limpa)
+    if not foto and oferta.imagem:
+        foto = lojas._baixar_imagem(oferta.imagem) or oferta.imagem
+    return chave, loja, link_final, foto
 
 
 def postar_cupons(banco, loja, teste=False):
