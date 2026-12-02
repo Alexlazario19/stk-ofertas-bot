@@ -29,7 +29,7 @@ O GitHub Actions fica disponível apenas para execução manual; a VPS é o úni
 
 ### Busca própria no AliExpress
 
-Com as chaves do AliExpress cadastradas, o bot pesquisa dois temas do nicho por rodada e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação e vendas. Para o histórico, exige pelo menos duas observações anteriores cobrindo 4 horas, além da queda mínima configurada. O link de afiliado e a foto vêm da API.
+Com as chaves do AliExpress cadastradas, o bot pesquisa dois temas principais do nicho por rodada e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação e vendas. Para o histórico, exige pelo menos duas observações anteriores separadas por uma hora, além da queda mínima configurada. O link de afiliado e a foto vêm da API.
 
 ### Cupons do AliExpress
 
