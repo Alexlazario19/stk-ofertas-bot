@@ -82,7 +82,7 @@ def _recente(item):
 
 def ler_feed(url):
     try:
-        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=25)
+        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=(4, 12))
         r.raise_for_status()
     except requests.RequestException as e:
         log.warning("Feed indisponível %s: %s", url, e)
@@ -206,7 +206,7 @@ def ler_canal(canal):
     canal = canal.strip().lstrip("@").replace("https://t.me/", "").strip("/")
     url = f"https://t.me/s/{canal}"
     try:
-        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=25)
+        r = requests.get(url, headers={"User-Agent": config.USER_AGENT}, timeout=(4, 12))
         r.raise_for_status()
     except requests.RequestException as e:
         log.warning("Uma das fontes está indisponível: %s", type(e).__name__)
