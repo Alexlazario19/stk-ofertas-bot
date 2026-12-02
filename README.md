@@ -1,6 +1,6 @@
 # Bot do STK OFERTAS
 
-Bot que, a cada ~1min40s (3 conferências a cada execução de 5 min), roda sozinho no **GitHub Actions** (grátis):
+Bot do canal STK OFERTAS, executado automaticamente na **VPS** pelo agendador do sistema:
 
 1. lê as ofertas mais recentes de canais públicos de promoção do Telegram;
 2. descobre o produto por trás de cada link (inclusive encurtadores como `link.amazon` e `amzn.to`);
@@ -8,7 +8,7 @@ Bot que, a cada ~1min40s (3 conferências a cada execução de 5 min), roda sozi
 4. reescreve a oferta no estilo do STK OFERTAS (chamada, título limpo, preço, desconto, cupom e assinatura própria) e posta no canal;
 5. não repete ofertas e te avisa no privado do Telegram se algo der errado.
 
-Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cadastrar as credenciais (veja abaixo). O Mercado Livre fica desligado no GitHub, porque precisa de navegador logado (veja `login_ml.py` para rodar no seu PC).
+O GitHub Actions fica disponível apenas para execução manual; a VPS é o único agendamento automático. Amazon e AliExpress estão configurados. Shopee depende das credenciais e o Mercado Livre depende de sessão ativa do navegador.
 
 ---
 
@@ -29,7 +29,7 @@ Hoje a **Amazon** está ativa. Shopee e AliExpress funcionam assim que você cad
 
 ### Busca própria no AliExpress
 
-Com as chaves do AliExpress cadastradas, o bot também pesquisa **produtos em alta** no AliExpress (um tema diferente a cada rodada: fones, smartwatch, gamer, casa...) e posta só os que têm bom desconto e avaliação acima de 90%. O link de afiliado e a foto já vêm prontos da API.
+Com as chaves do AliExpress cadastradas, o bot pesquisa produtos do nicho (um tema diferente a cada rodada) e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação e vendas. O histórico passa a ser avaliado após 3 amostras em pelo menos 12 horas. O link de afiliado e a foto vêm da API.
 
 ### Cupons do AliExpress
 
@@ -41,8 +41,9 @@ O bot recolhe os cupons do AliExpress citados nos canais de origem. Só entram o
 |---|---|---|
 | `MAX_POR_RODADA` | Quantas ofertas no máximo por conferência | 2 |
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
-| `ALI_DESCONTO_MIN` | Desconto mínimo (%) para postar da busca do AliExpress | 40 |
-| `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 1 |
+| `ALI_DESCONTO_MIN` | Economia mínima real do histórico ou cupom da busca do AliExpress | 10% |
+| `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 2 |
+| `ALI_VENDAS_MIN` | Vendas mínimas do produto na busca do AliExpress | 50 |
 | `SILENCIO_INICIO` / `SILENCIO_FIM` | Horário de silêncio (Brasília): 1 post por execução, só desconto alto, sem som | 0 / 7 |
 | `NOITE_DESCONTO_MIN` | Desconto mínimo (%) para postar no horário de silêncio | 50 |
 | `DATAS_EVENTO` | Datas extras de promoção (ex: `2027-07-08..2027-07-10` para o Prime Day). Black Friday até Cyber Monday, 11/11, 12/12 e 15/03 já estão inclusas | — |
@@ -50,9 +51,10 @@ O bot recolhe os cupons do AliExpress citados nos canais de origem. Só entram o
 
 ## Como usar
 
-- **Rodar agora**: aba **Actions** → "Bot de ofertas" → **Run workflow**.
-- **Ver o que aconteceu**: aba **Actions** → clique na rodada → "rodar" → "Rodar o bot".
-- **Pausar o bot**: aba **Actions** → "Bot de ofertas" → menu `...` → **Disable workflow**.
+- **Ver o que o bot publicou**: conecte-se à VPS e rode `python bot.py --relatorio`.
+- **Rodar manualmente**: aba **Actions** → "Bot de ofertas" → **Run workflow**. Use apenas se o serviço da VPS estiver pausado, para evitar duas execuções ao mesmo tempo.
+- **Ver o que o bot publicou e filtrou**: no terminal da VPS, rode `python bot.py --relatorio` (últimos 7 e 30 dias; novos registros começam após esta versão).
+- **Pausar o bot automático**: pare o timer `stk-ofertas-bot.timer` na VPS.
 - **Adicionar/remover canais de origem**: edite o secret `CANAIS_FONTE`.
 
 ## Avisos importantes
@@ -80,7 +82,8 @@ python bot.py
 | `fontes.py` | Lê os canais do Telegram (e feeds RSS, se houver) |
 | `lojas.py` | Reconhece a loja e gera os links de afiliado |
 | `telegram_api.py` | Formato das mensagens e envio |
-| `banco.py` | Memória do que já foi postado |
+| `banco.py` | Memória de ofertas, histórico de preços do AliExpress e relatório de publicações |
 | `mercadolivre.py`, `login_ml.py` | Mercado Livre via navegador (só no seu PC) |
 | `.github/workflows/bot.yml` | Agendamento no GitHub |
 | `testes.py` | Testes (`python testes.py`) |
+
