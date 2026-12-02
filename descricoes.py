@@ -175,7 +175,9 @@ ELETRONICOS_EXTRA = (
     "multimetro", "elétric", "eletric",
 )
 NAO_ELETRONICOS = ("jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
-                   "faqueiro", "talheres", "purificador", "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
+                   "faqueiro", "talheres", "purificador", "refil para escova", "refil escova",
+                   "escova elétrica", "escova eletrica", "escova dental", "escova de dentes",
+                   "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
                    "vinho", "cerveja", "chocolate", "fralda", "papel higiênico")
 
