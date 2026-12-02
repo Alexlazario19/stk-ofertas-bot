@@ -40,6 +40,7 @@ ALI_TRACKING_ID = _txt("ALI_TRACKING_ID")
 # Busca própria de produtos em alta no AliExpress (além dos canais)
 ALI_BUSCA = _txt("ALI_BUSCA", "1") == "1" and bool(_txt("ALI_APP_KEY"))
 ALI_DESCONTO_MIN = _int("ALI_DESCONTO_MIN", 10)  # queda mínima real vs. histórico próprio
+ALI_BUSCAS_POR_RODADA = _int("ALI_BUSCAS_POR_RODADA", 2)  # temas pesquisados em cada rodada
 ALI_POR_RODADA = _int("ALI_POR_RODADA", 2)  # quantas ofertas da busca por rodada
 
 ML_ATIVO = _txt("ML_ATIVO", "1") == "1"
