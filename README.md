@@ -29,7 +29,7 @@ O GitHub Actions fica disponível apenas para execução manual; a VPS é o úni
 
 ### Busca própria no AliExpress
 
-Com as chaves do AliExpress cadastradas, o bot pesquisa produtos do nicho (um tema diferente a cada rodada) e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação e vendas. O histórico passa a ser avaliado após 3 amostras em pelo menos 12 horas. O link de afiliado e a foto vêm da API.
+Com as chaves do AliExpress cadastradas, o bot pesquisa dois temas do nicho por rodada e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação e vendas. Para o histórico, exige pelo menos duas observações anteriores cobrindo 4 horas, além da queda mínima configurada. O link de afiliado e a foto vêm da API.
 
 ### Cupons do AliExpress
 
@@ -42,6 +42,7 @@ O bot recolhe os cupons do AliExpress citados nos canais de origem. Só entram o
 | `MAX_POR_RODADA` | Quantas ofertas no máximo por conferência | 2 |
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
 | `ALI_DESCONTO_MIN` | Economia mínima real do histórico ou cupom da busca do AliExpress | 10% |
+| `ALI_BUSCAS_POR_RODADA` | Temas pesquisados por rodada no AliExpress | 2 |
 | `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 2 |
 | `ALI_VENDAS_MIN` | Vendas mínimas do produto na busca do AliExpress | 50 |
 | `SILENCIO_INICIO` / `SILENCIO_FIM` | Horário de silêncio (Brasília): 1 post por execução, só desconto alto, sem som | 0 / 7 |
