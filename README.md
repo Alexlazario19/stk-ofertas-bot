@@ -29,7 +29,7 @@ O GitHub Actions fica disponível apenas para execução manual; a VPS é o úni
 
 ### Busca própria no AliExpress
 
-Com as chaves do AliExpress cadastradas, o bot pesquisa dois temas principais do nicho por rodada e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação e vendas. Para o histórico, exige pelo menos duas observações anteriores separadas por uma hora, além da queda mínima configurada. O link de afiliado e a foto vêm da API.
+Com as chaves do AliExpress cadastradas, o bot pesquisa dois temas principais do nicho por rodada e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação de pelo menos 85% e 20 vendas. Para o histórico, exige pelo menos duas observações anteriores separadas por uma hora e queda real mínima de 7%; não confia no preço antigo anunciado pelo vendedor. O link de afiliado e a foto vêm da API.
 
 ### Cupons do AliExpress
 
@@ -41,10 +41,10 @@ O bot recolhe os cupons do AliExpress citados nos canais de origem. Só entram o
 |---|---|---|
 | `MAX_POR_RODADA` | Quantas ofertas no máximo por conferência | 2 |
 | `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
-| `ALI_DESCONTO_MIN` | Economia mínima real do histórico ou cupom da busca do AliExpress | 10% |
+| `ALI_DESCONTO_MIN` | Economia mínima real do histórico ou cupom da busca do AliExpress | 7% |
 | `ALI_BUSCAS_POR_RODADA` | Temas pesquisados por rodada no AliExpress | 2 |
 | `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 2 |
-| `ALI_VENDAS_MIN` | Vendas mínimas do produto na busca do AliExpress | 50 |
+| `ALI_VENDAS_MIN` | Vendas mínimas do produto na busca do AliExpress | 20 |
 | `SILENCIO_INICIO` / `SILENCIO_FIM` | Horário de silêncio (Brasília): 1 post por execução, só desconto alto, sem som | 0 / 7 |
 | `NOITE_DESCONTO_MIN` | Desconto mínimo (%) para postar no horário de silêncio | 50 |
 | `DATAS_EVENTO` | Datas extras de promoção (ex: `2027-07-08..2027-07-10` para o Prime Day). Black Friday até Cyber Monday, 11/11, 12/12 e 15/03 já estão inclusas | — |
