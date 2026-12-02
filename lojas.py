@@ -298,6 +298,15 @@ def chamar_ali(metodo, extra):
         log.error("AliExpress: falha na requisição: %s", e)
         return None
     chave = metodo.replace(".", "_") + "_response"
+    falha = dados.get("error_response", {})
+    if falha.get("code") == "InsufficientPermission":
+        log.warning("AliExpress: app sem permissão para %s; ignorando esse método", metodo)
+        return None
+    resultado_vazio = (dados.get(chave, {}).get("resp_result", {})
+                       if isinstance(dados.get(chave), dict) else {})
+    if resultado_vazio.get("resp_code") == 405 and resultado_vazio.get("resp_msg") == "The result is empty":
+        log.debug("AliExpress: busca sem resultados para %s", metodo)
+        return None
     try:
         return dados[chave]["resp_result"]["result"]
     except (KeyError, TypeError):
@@ -329,9 +338,7 @@ def campanhas_aliexpress():
 
 
 def buscar_aliexpress(palavra, quantidade=30):
-    """Produtos do AliExpress para o Brasil, já com link de afiliado.
-    Usa a busca padrão (liberada para todo app de afiliado) e, se a conta tiver
-    a "Advanced API", também a de produtos em alta."""
+    """Busca produtos brasileiros; tenta uma consulta mais ampla se a específica vier vazia."""
     parametros = {
         "keywords": palavra,
         "page_no": "1",
@@ -341,13 +348,22 @@ def buscar_aliexpress(palavra, quantidade=30):
         "target_language": "PT",
         "ship_to_country": "BR",
     }
-    for metodo in ("aliexpress.affiliate.product.query", "aliexpress.affiliate.hotproduct.query"):
-        resultado = chamar_ali(metodo, parametros)
+    termos = [palavra]
+    essenciais = [t for t in re.findall(r"[\wÀ-ÿ]+", palavra.lower())
+                  if t not in {"para", "com", "de", "do", "da", "e", "em", "no", "na", "por"}]
+    amplo = " ".join(essenciais[:2])
+    if amplo and amplo.casefold() != palavra.casefold():
+        termos.append(amplo)
+    for termo in termos:
+        consulta = {**parametros, "keywords": termo}
+        resultado = chamar_ali("aliexpress.affiliate.product.query", consulta)
         try:
             produtos = resultado["products"]["product"] or []
         except (KeyError, TypeError):
             produtos = []
         if produtos:
+            if termo != palavra:
+                log.info("AliExpress: busca ampliada de '%s' para '%s'", palavra, termo)
             return produtos
     return []
 
@@ -365,3 +381,4 @@ def loja_configurada(loja):
     if loja == MERCADO_LIVRE:
         return config.ML_ATIVO and config.ML_SESSAO.exists()
     return False
+
