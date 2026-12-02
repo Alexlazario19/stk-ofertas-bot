@@ -49,11 +49,11 @@ jobs:
           FEEDS: ${{ vars.FEEDS }}
           MAX_POR_RODADA: ${{ vars.MAX_POR_RODADA || '1' }}
           INTERVALO_POSTS: ${{ vars.INTERVALO_POSTS || '20' }}
-          ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '10' }}
+          ALI_DESCONTO_MIN: ${{ vars.ALI_DESCONTO_MIN || '7' }}
           ALI_BUSCAS_POR_RODADA: ${{ vars.ALI_BUSCAS_POR_RODADA || '2' }}
           PRECO_MIN: ${{ vars.PRECO_MIN || '30' }}
           DESCONTO_MIN_CANAIS: ${{ vars.DESCONTO_MIN_CANAIS || '20' }}
-          ALI_VENDAS_MIN: ${{ vars.ALI_VENDAS_MIN || '50' }}
+          ALI_VENDAS_MIN: ${{ vars.ALI_VENDAS_MIN || '20' }}
           ALI_POR_RODADA: ${{ vars.ALI_POR_RODADA || '2' }}
           SO_ELETRONICOS: ${{ vars.SO_ELETRONICOS || '1' }}
           SILENCIO_INICIO: ${{ vars.SILENCIO_INICIO || '0' }}
