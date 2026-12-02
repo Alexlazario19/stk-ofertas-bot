@@ -359,26 +359,13 @@ def ler_canal(canal):
 # Busca própria no AliExpress (produtos em alta, já com link de afiliado)
 # ----------------------------------------------------------------------------
 TEMAS_ALIEXPRESS = [
-    "placa de vídeo para PC", "GPU gamer", "processador AMD Ryzen", "processador Intel Core",
-    "placa mãe AM4", "placa mãe LGA1700", "memória RAM DDR4", "memória RAM DDR5",
-    "SSD NVMe M.2", "SSD SATA 2.5", "fonte ATX para PC", "gabinete gamer para PC",
-    "cooler para processador", "water cooler para PC", "ventoinha fan para gabinete PC",
-    "pasta térmica para processador", "monitor gamer 144Hz", "teclado mecânico gamer",
-    "mouse gamer sem fio", "mousepad gamer", "headset gamer para PC", "microfone USB para PC",
-    "webcam Full HD para computador", "controle USB para PC", "placa de captura USB",
-    "adaptador Wi-Fi PCIe para PC", "placa de rede Wi-Fi para computador", "roteador Wi-Fi 6",
-    "hub USB-C para notebook", "dock USB-C para notebook", "cabo DisplayPort para monitor",
-    "cabo HDMI 2.1", "suporte articulado para monitor", "HD externo para computador",
-    "cadeira gamer", "cadeira ergonômica para setup", "mesa gamer para computador",
-    "iluminação RGB para setup", "luminária LED para mesa gamer", "braço articulado para monitor",
-    "braço articulado para microfone", "controle Stream Deck", "ring light para streaming",
-    "acessórios gamer para PS5", "controle para Xbox", "acessórios para Nintendo Switch",
-    "teclado e mouse sem fio para setup", "automação residencial com Alexa",
-    "tomada inteligente compatível com Alexa", "interruptor inteligente Wi-Fi Alexa",
-    "lâmpada inteligente RGB Alexa", "sensor de presença inteligente Alexa",
-    "controle infravermelho Wi-Fi Alexa", "Echo Dot acessórios", "Echo Show suporte",
-    "câmera de segurança Wi-Fi Alexa", "fechadura inteligente Alexa", "carregador USB-C GaN",
-    "power bank USB-C", "smartwatch", "fone bluetooth", "tablet Android",
+    "PC gamer e acessórios", "placa de vídeo para PC", "processador AMD Ryzen",
+    "memória RAM DDR5", "SSD NVMe para PC", "monitor gamer",
+    "teclado mecânico gamer", "mouse gamer", "headset gamer para PC",
+    "cadeira gamer e ergonômica", "acessórios para setup gamer",
+    "microfone e webcam para streaming", "acessórios para PS5 e Xbox",
+    "automação residencial com Alexa", "dispositivos inteligentes Wi-Fi Alexa",
+    "roteador Wi-Fi 6 e acessórios de rede",
 ]
 
 
