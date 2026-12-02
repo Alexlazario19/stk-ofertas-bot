@@ -167,7 +167,7 @@ ELETRONICOS_EXTRA = (
     # eletroportáteis e eletrodomésticos
     "air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica", "liquidificador",
     "cafeteira", "micro-ondas", "microondas", "batedeira", "mixer", "sanduicheira",
-    "panela elétrica", "panela eletrica", "chaleira elétrica", "chaleira eletrica", "purificador",
+    "panela elétrica", "panela eletrica", "chaleira elétrica", "chaleira eletrica",
     "geladeira", "frigobar", "processador de alimentos", "espremedor", "torradeira",
     # ferramentas elétricas
     "esmerilhadeira", "furadeira", "parafusadeira", "serra circular", "serra tico", "tico-tico",
@@ -175,7 +175,7 @@ ELETRONICOS_EXTRA = (
     "multimetro", "elétric", "eletric",
 )
 NAO_ELETRONICOS = ("jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
-                   "faqueiro", "talheres", "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
+                   "faqueiro", "talheres", "purificador", "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
                    "vinho", "cerveja", "chocolate", "fralda", "papel higiênico")
 
