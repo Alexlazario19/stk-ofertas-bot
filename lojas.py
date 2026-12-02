@@ -56,7 +56,7 @@ def resolver_url(url, max_saltos=3):
     atual = url
     for _ in range(max_saltos):
         try:
-            r = _sessao.get(atual, timeout=20, allow_redirects=True)
+            r = _sessao.get(atual, timeout=(3, 8), allow_redirects=True)
         except requests.RequestException as e:
             log.warning("Não consegui abrir %s: %s", atual, e)
             return atual
@@ -128,7 +128,7 @@ def dados_produto(loja, url_limpa):
     if loja != AMAZON:
         return "", ""
     try:
-        r = _sessao.get(url_limpa, timeout=20)
+        r = _sessao.get(url_limpa, timeout=(3, 8))
     except requests.RequestException:
         return "", ""
     if r.status_code != 200 or "captcha" in r.text[:20000].lower():
@@ -156,18 +156,16 @@ def foto_produto(loja, url_limpa):
         f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_.jpg",
         f"https://images-na.ssl-images-amazon.com/images/P/{asin}.01.LZZZZZZZ.jpg",
     ]
-    melhor = None
     for url in candidatas:
         try:
-            r = _sessao.get(url, timeout=20)
+            r = _sessao.get(url, timeout=(3, 6))
         except requests.RequestException:
             continue
         tipo = r.headers.get("content-type", "")
         # A Amazon devolve um GIF de 1 pixel quando não tem a foto
         if r.status_code == 200 and tipo.startswith("image/jp") and len(r.content) > 2000:
-            if melhor is None or len(r.content) > len(melhor):
-                melhor = r.content
-    return melhor
+            return r.content
+    return None
 
 
 # ----------------------------------------------------------------------------
@@ -243,38 +241,39 @@ def assinatura_ali(parametros, secret):
 
 
 # ----------------------------------------------------------------------------
-# Encurtador de links (TinyURL, com is.gd de reserva)
+# Encurtador de links (is.gd, com TinyURL de reserva)
 # ----------------------------------------------------------------------------
 _encurtados = {}
+_falhas_encurtadores = {}
 
 
 def encurtar(link, loja=""):
     """Devolve o link encurtado (com o nome da loja no endereço, quando dá)
     ou None se nenhum encurtador responder.
-    Ex: https://tinyurl.com/stk-amazon-k3f9x"""
+    Ex: https://is.gd/abc123"""
     if link in _encurtados:
         return _encurtados[link]
-    import random
-    import string
-    nome = re.sub(r"[^a-z0-9]", "", (loja or "oferta").lower())[:12] or "oferta"
-    sufixo = "".join(random.choices(string.ascii_lowercase + string.digits, k=5))
     tentativas = [
-        ("https://tinyurl.com/api-create.php", {"url": link, "alias": f"stk-{nome}-{sufixo}"}),
-        ("https://is.gd/create.php", {"format": "simple", "url": link, "shorturl": f"stk_{nome}_{sufixo}"}),
-        # sem apelido, se o apelido for recusado
-        ("https://tinyurl.com/api-create.php", {"url": link}),
         ("https://is.gd/create.php", {"format": "simple", "url": link}),
+        ("https://tinyurl.com/api-create.php", {"url": link}),
     ]
     for endereco, params in tentativas:
+        provedor = endereco.split("/")[2]
+        if time.time() < _falhas_encurtadores.get(provedor, 0):
+            continue
         try:
-            r = requests.get(endereco, params=params, timeout=15)
-        except requests.RequestException:
+            r = requests.get(endereco, params=params, timeout=(3, 5))
+        except requests.RequestException as e:
+            _falhas_encurtadores[provedor] = time.time() + 15 * 60
+            log.warning("Encurtador %s indisponível; vou tentar novamente mais tarde (%s)",
+                        provedor, type(e).__name__)
             continue
         curto = r.text.strip()
         if r.status_code == 200 and curto.startswith("https://") and len(curto) < 70:
             _encurtados[link] = curto
             return curto
-        log.warning("Encurtador %s recusou: %s", endereco.split("/")[2], curto[:120])
+        _falhas_encurtadores[provedor] = time.time() + 15 * 60
+        log.warning("Encurtador %s recusou o pedido; vou tentar novamente mais tarde", provedor)
     return None
 
 
