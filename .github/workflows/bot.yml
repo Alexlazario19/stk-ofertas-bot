@@ -2,9 +2,8 @@
 name: Bot de ofertas
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"    # a cada 5 min, o mínimo do GitHub (pode atrasar em horário de pico)
-  workflow_dispatch:          # botão "Run workflow" para rodar na hora
+  # Execução automática fica na VPS; mantenha o botão manual como alternativa.
+  workflow_dispatch:          # botão "Run workflow" para rodar manualmente
 
 concurrency:
   group: bot-ofertas
