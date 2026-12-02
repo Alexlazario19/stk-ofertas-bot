@@ -180,7 +180,7 @@ class Banco:
             (produto_id, limite),
         ).fetchall()
         analise = None
-        if len(anteriores) >= 2 and anteriores[-1][1] - anteriores[0][1] >= 4 * 3600:
+        if len(anteriores) >= 2 and anteriores[-1][1] - anteriores[0][1] >= 1 * 3600:
             precos = [linha[0] for linha in anteriores]
             media, menor = sum(precos) / len(precos), min(precos)
             caiu_media = preco <= media * 0.90
@@ -194,7 +194,7 @@ class Banco:
             else:
                 analise = {"bom": False}
         ultima = anteriores[-1][1] if anteriores else 0
-        if agora - ultima >= 2 * 3600:
+        if agora - ultima >= 1 * 3600:
             self.con.execute("INSERT OR IGNORE INTO historico_precos_ali VALUES (?,?,?)",
                              (produto_id, preco, agora))
         self.con.execute("DELETE FROM historico_precos_ali WHERE quando<?", (agora - 90 * 86400,))
