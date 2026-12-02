@@ -26,11 +26,15 @@ def _chamar(metodo, dados, arquivos=None):
 
 def montar_mensagem(titulo, preco, loja, link, preco_antigo="", cupom="", preco_app="",
                     cupom_texto="", preco_cupom="", moedas=0, cupons_dia=(), prime="",
-                    preco_pix="", parcelas=""):
+                    preco_pix="", parcelas="", cupom_instrucao="", tributos_inclusos=False,
+                    preco_historico=""):
     return descricoes.montar(titulo, preco, loja, link, preco_antigo, cupom, preco_app=preco_app,
                              cupom_texto=cupom_texto, preco_cupom=preco_cupom,
                              moedas=moedas, cupons_dia=cupons_dia, prime=prime,
-                             preco_pix=preco_pix, parcelas=parcelas)
+                             preco_pix=preco_pix, parcelas=parcelas,
+                             cupom_instrucao=cupom_instrucao,
+                             tributos_inclusos=tributos_inclusos,
+                             preco_historico=preco_historico)
 
 
 def limpar_titulo(titulo, limite=110):
@@ -61,3 +65,4 @@ def avisar_admin(texto):
     if not config.TELEGRAM_ADMIN_ID:
         return
     _chamar("sendMessage", {"chat_id": config.TELEGRAM_ADMIN_ID, "text": "🤖 " + texto})
+
