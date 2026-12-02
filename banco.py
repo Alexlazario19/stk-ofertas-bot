@@ -31,6 +31,30 @@ class Banco:
                 tipo TEXT PRIMARY KEY,
                 quando INTEGER
             );
+            CREATE TABLE IF NOT EXISTS historico_precos_ali (
+                produto_id TEXT NOT NULL,
+                preco REAL NOT NULL,
+                quando INTEGER NOT NULL,
+                PRIMARY KEY (produto_id, quando)
+            );
+            CREATE TABLE IF NOT EXISTS publicacoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                quando INTEGER NOT NULL,
+                loja TEXT NOT NULL,
+                categoria TEXT NOT NULL,
+                titulo TEXT NOT NULL,
+                produto TEXT NOT NULL,
+                preco REAL,
+                preco_anterior REAL,
+                preco_historico TEXT
+            );
+            CREATE TABLE IF NOT EXISTS analises (
+                chave TEXT PRIMARY KEY,
+                quando INTEGER NOT NULL,
+                loja TEXT NOT NULL,
+                categoria TEXT NOT NULL,
+                situacao TEXT NOT NULL
+            );
             """
         )
 
@@ -96,7 +120,90 @@ class Banco:
         self.con.execute("INSERT OR REPLACE INTO estado VALUES (?,?)", (chave, str(valor)))
         self.con.commit()
 
+    def registrar_publicacao(self, loja, categoria, titulo, produto, preco="",
+                             preco_anterior="", preco_historico="", agora=None):
+        """Registra posts confirmados para medir volume e qualidade por nicho."""
+        def numero(valor):
+            if not valor:
+                return None
+            try:
+                return float(str(valor).replace("R$", "").replace(".", "").replace(",", ".").strip())
+            except ValueError:
+                return None
+
+        self.con.execute(
+            """INSERT INTO publicacoes
+               (quando, loja, categoria, titulo, produto, preco, preco_anterior, preco_historico)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (int(agora or time.time()), loja, categoria, titulo[:250], produto,
+             numero(preco), numero(preco_anterior), preco_historico[:120]),
+        )
+        self.con.commit()
+
+    def relatorio_publicacoes(self, dias=7):
+        limite = int(time.time()) - dias * 86400
+        return self.con.execute(
+            """SELECT loja, categoria, COUNT(*), MAX(quando)
+               FROM publicacoes WHERE quando >= ?
+               GROUP BY loja, categoria ORDER BY COUNT(*) DESC, loja, categoria""",
+            (limite,),
+        ).fetchall()
+
+    def registrar_analise(self, chave, loja, categoria, situacao, agora=None):
+        self.con.execute(
+            "INSERT OR IGNORE INTO analises VALUES (?,?,?,?,?)",
+            (chave, int(agora or time.time()), loja, categoria, situacao),
+        )
+        self.con.commit()
+
+    def resumo_analises(self, dias=7):
+        limite = int(time.time()) - dias * 86400
+        return self.con.execute(
+            """SELECT loja, categoria, situacao, COUNT(*) FROM analises WHERE quando >= ?
+               GROUP BY loja, categoria, situacao ORDER BY COUNT(*) DESC, loja, categoria""", (limite,)
+        ).fetchall()
+
+    def registrar_preco_ali(self, produto_id, preco, agora=None):
+        """Compara com amostras anteriores; desconto do anúncio sozinho não basta."""
+        produto_id = str(produto_id or "").strip()
+        try:
+            preco = float(preco)
+        except (TypeError, ValueError):
+            return None
+        if not produto_id or preco <= 0:
+            return None
+        agora = int(agora or time.time())
+        limite = agora - 30 * 86400
+        anteriores = self.con.execute(
+            "SELECT preco, quando FROM historico_precos_ali "
+            "WHERE produto_id=? AND quando>=? ORDER BY quando",
+            (produto_id, limite),
+        ).fetchall()
+        analise = None
+        if len(anteriores) >= 3 and anteriores[-1][1] - anteriores[0][1] >= 12 * 3600:
+            precos = [linha[0] for linha in anteriores]
+            media, menor = sum(precos) / len(precos), min(precos)
+            caiu_media = preco <= media * 0.90
+            novo_menor = preco <= menor * 0.95
+            if caiu_media or novo_menor:
+                referencia = media if caiu_media else menor
+                pct = round((1 - preco / referencia) * 100)
+                descricao = ("abaixo da média recente" if caiu_media
+                             else "abaixo do menor preço observado")
+                analise = {"bom": True, "desconto": pct, "descricao": descricao}
+            else:
+                analise = {"bom": False}
+        ultima = anteriores[-1][1] if anteriores else 0
+        if agora - ultima >= 2 * 3600:
+            self.con.execute("INSERT OR IGNORE INTO historico_precos_ali VALUES (?,?,?)",
+                             (produto_id, preco, agora))
+        self.con.execute("DELETE FROM historico_precos_ali WHERE quando<?", (agora - 90 * 86400,))
+        self.con.commit()
+        return analise
+
     def limpar_antigos(self, dias=30):
         self.con.execute("DELETE FROM vistos WHERE quando<?", (int(time.time()) - dias * 86400,))
         self.con.execute("DELETE FROM cupons WHERE quando<?", (int(time.time()) - 3 * 86400,))
+        self.con.execute("DELETE FROM historico_precos_ali WHERE quando<?", (int(time.time()) - 90 * 86400,))
         self.con.commit()
+
