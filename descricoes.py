@@ -164,17 +164,17 @@ ELETRONICOS_EXTRA = (
     "relé smart", "rele smart", "fechadura inteligente", "lâmpada compatível com alexa",
     "lampada compativel com alexa",
     "painel solar", "placa solar", "energia solar", "inversor", "bateria", "pilha recarregável",
-    # eletroportáteis e eletrodomésticos
-    "air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica", "liquidificador",
-    "cafeteira", "micro-ondas", "microondas", "batedeira", "mixer", "sanduicheira",
-    "panela elétrica", "panela eletrica", "chaleira elétrica", "chaleira eletrica",
-    "geladeira", "frigobar", "processador de alimentos", "espremedor", "torradeira",
     # ferramentas elétricas
     "esmerilhadeira", "furadeira", "parafusadeira", "serra circular", "serra tico", "tico-tico",
     "lixadeira", "compressor", "lavadora de alta", "soprador", "chave de impacto", "multímetro",
     "multimetro", "elétric", "eletric",
 )
-NAO_ELETRONICOS = ("jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
+NAO_ELETRONICOS = ("air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica",
+                   "liquidificador", "cafeteira", "micro-ondas", "microondas", "batedeira",
+                   "mixer", "sanduicheira", "panela elétrica", "panela eletrica",
+                   "chaleira elétrica", "chaleira eletrica", "geladeira", "frigobar",
+                   "processador de alimentos", "espremedor", "torradeira",
+                   "jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
                    "faqueiro", "talheres", "purificador", "refil para escova", "refil escova",
                    "escova elétrica", "escova eletrica", "escova dental", "escova de dentes",
                    "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
