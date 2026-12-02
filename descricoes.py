@@ -296,6 +296,7 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
     e = html.escape
     _, emoji, frases = categoria(titulo)
     linhas = [f"{emoji} <b>{e(nome_curto(titulo))}</b>"]
+    linhas.append(f"🏬 Loja: <b>{e(loja or 'Loja não identificada')}</b>")
     itens = destaques(titulo)
     if itens:
         linhas += [f"• {e(i)}" for i in itens[:2]]
