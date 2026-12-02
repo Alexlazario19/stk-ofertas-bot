@@ -5,4 +5,6 @@ ofertas.db
 bot.log
 .bot.lock
 .venv/
+.venv-login/
 __pycache__/
+
