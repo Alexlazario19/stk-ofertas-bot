@@ -457,7 +457,7 @@ def ofertas_aliexpress(banco=None):
             continue
         # Só mostra o desconto histórico quando o próprio bot mediu a queda.
         desconto = historico["desconto"] if historico_bom else 0
-        if nota < 90:
+        if nota < 85:
             continue
         try:
             vendas = int(re.sub(r"\D", "", str(p.get("lastest_volume") or "0")) or 0)
