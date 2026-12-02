@@ -5,6 +5,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
 
 import feedparser
 import requests
@@ -20,7 +21,8 @@ log = logging.getLogger("fontes")
 # Ignora ofertas mais velhas que isso (provavelmente já acabaram)
 IDADE_MAXIMA_HORAS = 6
 
-_PRECO = re.compile(r"R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?")
+_NUMERO_BRL = r"(?:\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,\d{2})?"
+_PRECO = re.compile(r"R\$\s?" + _NUMERO_BRL)
 _IMG = re.compile(r"<img[^>]+src=[\"']([^\"']+)", re.I)
 _TAGS = re.compile(r"<[^>]+>")
 
@@ -46,6 +48,9 @@ class Oferta:
     moedas: int = 0  # moedas do AliExpress citadas no canal de origem
     preco_pix: str = ""  # preço no Pix, quando menor que o normal
     parcelas: str = ""  # ex: "12x R$ 49,99 sem juros"
+    cupom_instrucao: str = ""  # combinação de cupons indicada na oferta
+    tributos_inclusos: bool = False  # só True quando a fonte declara isso explicitamente
+    preco_historico: str = ""
 
 
 def _texto(valor):
@@ -111,25 +116,41 @@ _TEXTO_MSG = re.compile(
 )
 _DATA = re.compile(r'<time[^>]+datetime="([^"]+)"')
 _HREF = re.compile(r'href="([^"]+)"')
-_PRECO_POR = re.compile(r"por\s*:?\s*(?:apenas\s*)?(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)", re.I)
+_PRECO_POR = re.compile(r"por\s*:?\s*(?:apenas\s*)?(R\$\s?" + _NUMERO_BRL + r")", re.I)
 # Preço antigo: "De R$ 200" ou "R$ 1.049 por R$ 879"
 _PRECO_DE = re.compile(
-    r"\bde\s*:?\s*(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)"
-    r"|(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*por\b",
+    r"\bde\s*:?\s*(R\$\s?" + _NUMERO_BRL + r")"
+    r"|(R\$\s?" + _NUMERO_BRL + r")\s*por\b",
     re.I,
 )
 # Código de cupom em MAIÚSCULAS logo depois da palavra "cupom" (ex: "Cupom: NERD10")
 _CUPOM = re.compile(r"(?i:cupo[mn])\s*:?\s*([A-Z0-9][A-Z0-9_-]{3,19})\b")
 # Preço no Pix: "R$ 399,90 no Pix" / "Pix: R$ 399,90" / "à vista no Pix R$ 399"
 _PRECO_PIX = re.compile(
-    r"(?:(?:no|via|pelo)\s+pix\s*:?\s*(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?))"
-    r"|(?:(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*(?:no|via|pelo|à vista.{0,10})\s*pix)"
-    r"|(?:pix\s*:?\s*(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?))",
+    r"(?:(?:no|via|pelo)\s+pix\s*:?\s*(R\$\s?" + _NUMERO_BRL + r"))"
+    r"|(?:(R\$\s?" + _NUMERO_BRL + r")\s*(?:no|via|pelo|à vista.{0,10})\s*pix)"
+    r"|(?:pix\s*:?\s*(R\$\s?" + _NUMERO_BRL + r"))",
+    re.I,
+)
+# Percentual à vista no Pix: "5% off à vista no Pix". Quando o anúncio não
+# informa o valor final, ele pode ser calculado a partir do preço principal.
+_DESCONTO_PIX = re.compile(
+    r"(\d{1,2})\s*%\s*(?:off|de\s+desconto)\s*"
+    r"(?:à\s+vista\s*)?(?:no|via|pelo)\s+pix\b",
     re.I,
 )
 # Parcelamento: "12x R$ 49,99 sem juros" / "em até 10x de R$ 59,99"
 _PARCELAS = re.compile(
-    r"(\d{1,2})x\s*(?:de\s*)?(R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\s*(sem juros)?",
+    r"(\d{1,2})x\s*(?:de\s*)?(R\$\s?" + _NUMERO_BRL + r")\s*(sem juros)?",
+    re.I,
+)
+_PARCELAS_DO_TOTAL = re.compile(
+    r"R\$\s?(" + _NUMERO_BRL + r")\s+em\s+(?:até\s+)?(\d{1,2})x\s*(sem juros)?",
+    re.I,
+)
+_TOTAL_PARCELADO = re.compile(
+    r"total\s+(?:parcelado|do\s+parcelamento)\s*:?"
+    r"\s*(R\$\s?" + _NUMERO_BRL + r")",
     re.I,
 )
 
@@ -210,6 +231,13 @@ def ler_canal(canal):
         linhas = _linhas(texto_html.group(1))
         hrefs = _HREF.findall(texto_html.group(1))
         texto = "\n".join(linhas)
+        # Nunca inferimos tributos pelo valor: só usamos a afirmação explícita
+        # publicada pela fonte (ex.: "tributos já incluídos").
+        tributos_inclusos = bool(re.search(
+            r"(?:tributos?|impostos?)\s+(?:já\s+)?(?:inclu[ií]dos?|inclusos?)|"
+            r"valor\s+(?:já\s+)?com\s+(?:os\s+)?(?:tributos?|impostos?)",
+            texto, re.I,
+        ))
         # Cupons do AliExpress e da Amazon citados no canal (inclusive em posts só de cupom)
         loja_cupom = cupons.loja_do_cupom(texto, hrefs)
         if loja_cupom:
@@ -229,15 +257,22 @@ def ler_canal(canal):
         # Exclui preços de parcela e Pix (ficam separados no post)
         parc_match = _PARCELAS.search(texto)
         pix_match = _PRECO_PIX.search(texto)
+        total_parcelado = _TOTAL_PARCELADO.search(texto)
         excluir = set()
         if parc_match:
             excluir.add(parc_match.group(2))
         if pix_match:
             excluir.add(pix_match.group(1) or pix_match.group(2) or pix_match.group(3) or "")
+        if total_parcelado:
+            excluir.add(total_parcelado.group(1))
         excluir.discard("")
         precos_reais = [p for p in todos_precos if p not in excluir]
-        if not precos_reais:
-            precos_reais = todos_precos
+        if not precos_reais and pix_match:
+            # Se o anúncio informa somente o preço Pix, use-o como preço-base
+            # em vez de confundi-lo com o valor de cada parcela.
+            pix_expresso = pix_match.group(1) or pix_match.group(2) or pix_match.group(3)
+            if pix_expresso:
+                precos_reais = [pix_expresso]
 
         if preco_por:
             preco = preco_por.group(1)
@@ -250,6 +285,9 @@ def ler_canal(canal):
 
         # Preço antigo: regex "de R$..." ou, se não achou, o maior preço do texto
         preco_antigo = _antigo(antigo, preco)
+        # O "de R$ ..." de "12x de R$ ..." é valor de parcela, não preço antigo.
+        if parc_match and preco_antigo == parc_match.group(2):
+            preco_antigo = ""
         if not preco_antigo and len(precos_reais) >= 2:
             maior = max(precos_reais, key=_valor_preco)
             if maior != preco and _valor_preco(maior) > _valor_preco(preco):
@@ -261,6 +299,15 @@ def ler_canal(canal):
         preco_pix = ""
         if pix:
             preco_pix = pix.group(1) or pix.group(2) or pix.group(3) or ""
+        elif preco:
+            desconto_pix = _DESCONTO_PIX.search(texto)
+            if desconto_pix:
+                valor_pix = (
+                    Decimal(str(_valor_preco(preco)))
+                    * (Decimal(100 - int(desconto_pix.group(1))) / Decimal(100))
+                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                reais, centavos = f"{valor_pix:,.2f}".split(".")
+                preco_pix = f"R$ {reais.replace(',', '.')},{centavos}"
         parc = _PARCELAS.search(texto)
         parcelas = ""
         if parc:
@@ -276,6 +323,16 @@ def ler_canal(canal):
             else:
                 sem_juros = ""
             parcelas = f"{parc.group(1)}x {parc.group(2)}{sem_juros}"
+        else:
+            parc_total = _PARCELAS_DO_TOTAL.search(texto)
+            if parc_total:
+                qtd = int(parc_total.group(2))
+                valor_parcela = (
+                    Decimal(str(_valor_preco(parc_total.group(1)))) / Decimal(qtd)
+                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                reais, centavos = f"{valor_parcela:,.2f}".split(".")
+                sem_juros = " sem juros" if parc_total.group(3) else ""
+                parcelas = f"{qtd}x R$ {reais.replace(',', '.')},{centavos}{sem_juros}"
         ofertas.append(
             Oferta(
                 id=f"tg:{m.group(1)}",
@@ -289,6 +346,8 @@ def ler_canal(canal):
                 moedas=cupons.moedas(texto),
                 preco_pix=preco_pix,
                 parcelas=parcelas,
+                cupom_instrucao=cupons.instrucao(texto),
+                tributos_inclusos=tributos_inclusos,
             )
         )
     ofertas.reverse()  # mais novas primeiro
@@ -300,12 +359,26 @@ def ler_canal(canal):
 # Busca própria no AliExpress (produtos em alta, já com link de afiliado)
 # ----------------------------------------------------------------------------
 TEMAS_ALIEXPRESS = [
-    "fone bluetooth", "smartwatch", "carregador turbo", "power bank", "mouse gamer",
-    "teclado mecânico", "headset gamer", "caixa de som bluetooth", "lâmpada led inteligente",
-    "câmera de segurança wifi", "ssd nvme", "kit chaves de precisão", "suporte celular carro",
-    "cabo usb c", "tv box", "controle bluetooth", "aspirador portátil", "microfone usb",
-    "webcam full hd", "hub usb c", "fita led rgb", "roteador wifi", "tablet", "mini projetor",
-    "cadeira gamer", "placa de vídeo", "gpu", "suporte monitor",
+    "placa de vídeo para PC", "GPU gamer", "processador AMD Ryzen", "processador Intel Core",
+    "placa mãe AM4", "placa mãe LGA1700", "memória RAM DDR4", "memória RAM DDR5",
+    "SSD NVMe M.2", "SSD SATA 2.5", "fonte ATX para PC", "gabinete gamer para PC",
+    "cooler para processador", "water cooler para PC", "ventoinha fan para gabinete PC",
+    "pasta térmica para processador", "monitor gamer 144Hz", "teclado mecânico gamer",
+    "mouse gamer sem fio", "mousepad gamer", "headset gamer para PC", "microfone USB para PC",
+    "webcam Full HD para computador", "controle USB para PC", "placa de captura USB",
+    "adaptador Wi-Fi PCIe para PC", "placa de rede Wi-Fi para computador", "roteador Wi-Fi 6",
+    "hub USB-C para notebook", "dock USB-C para notebook", "cabo DisplayPort para monitor",
+    "cabo HDMI 2.1", "suporte articulado para monitor", "HD externo para computador",
+    "cadeira gamer", "cadeira ergonômica para setup", "mesa gamer para computador",
+    "iluminação RGB para setup", "luminária LED para mesa gamer", "braço articulado para monitor",
+    "braço articulado para microfone", "controle Stream Deck", "ring light para streaming",
+    "acessórios gamer para PS5", "controle para Xbox", "acessórios para Nintendo Switch",
+    "teclado e mouse sem fio para setup", "automação residencial com Alexa",
+    "tomada inteligente compatível com Alexa", "interruptor inteligente Wi-Fi Alexa",
+    "lâmpada inteligente RGB Alexa", "sensor de presença inteligente Alexa",
+    "controle infravermelho Wi-Fi Alexa", "Echo Dot acessórios", "Echo Show suporte",
+    "câmera de segurança Wi-Fi Alexa", "fechadura inteligente Alexa", "carregador USB-C GaN",
+    "power bank USB-C", "smartwatch", "fone bluetooth", "tablet Android",
 ]
 
 
@@ -347,20 +420,19 @@ def _calcular_cupom(info, preco):
     return texto, ""
 
 
-def ofertas_aliexpress():
+def ofertas_aliexpress(banco=None):
     from lojas import buscar_aliexpress
 
     if not config.ALI_BUSCA:
         return []
-    # Muda de tema a cada rodada (a cada ~5 min)
-    tema = TEMAS_ALIEXPRESS[int(time.time() // 300) % len(TEMAS_ALIEXPRESS)]
+    # Muda o tema a cada execução do agendador (a cada ~10 min).
+    tema = TEMAS_ALIEXPRESS[int(time.time() // 600) % len(TEMAS_ALIEXPRESS)]
     ofertas = []
+    sem_historico_ou_cupom = 0
     for p in buscar_aliexpress(tema):
         try:
-            desconto = int(float(str(p.get("discount", "0")).rstrip("%") or 0))
             nota = float(str(p.get("evaluate_rate", "0")).rstrip("%") or 0)
             venda = float(p.get("target_sale_price") or 0)
-            original = float(p.get("target_original_price") or 0)
             app = float(p.get("target_app_sale_price") or 0)
         except (TypeError, ValueError):
             continue
@@ -368,27 +440,41 @@ def ofertas_aliexpress():
         moeda = (p.get("target_sale_price_currency") or "BRL").upper()
         if moeda != "BRL" or venda <= 0:
             continue
-        # Desconto conferido pelos próprios preços, não só pelo campo "discount"
-        if original > venda:
-            desconto = max(desconto, round(100 - venda / original * 100))
-        if desconto < config.ALI_DESCONTO_MIN or (nota and nota < 92):
-            continue
-        if venda < config.PRECO_MIN or int(p.get("lastest_volume") or 0) < config.ALI_VENDAS_MIN:
-            continue
-        if not p.get("promotion_link") or not p.get("product_title"):
-            continue
-        # Cupom do vendedor/plataforma, quando a API informa
+        historico = banco.registrar_preco_ali(p.get("product_id"), venda) if banco else None
+        # Um cupom válido informado pela API pode comprovar economia antes de
+        # o histórico próprio do produto ter amostras suficientes.
         cupom, cupom_texto, preco_cupom = "", "", ""
         info = p.get("promo_code_info") or {}
         if isinstance(info, dict) and info.get("promo_code"):
             cupom = str(info["promo_code"]).upper()
             cupom_texto, preco_cupom = _calcular_cupom(info, venda)
+        final_cupom, final_em_reais = _numero_brl(preco_cupom)
+        desconto_cupom = ((1 - final_cupom / venda) * 100
+                          if final_em_reais and 0 < final_cupom < venda else 0)
+        cupom_forte = desconto_cupom >= config.ALI_DESCONTO_MIN
+        historico_bom = bool(historico and historico["bom"]
+                             and historico["desconto"] >= config.ALI_DESCONTO_MIN)
+        if not historico_bom and not cupom_forte:
+            sem_historico_ou_cupom += 1
+            continue
+        # Só mostra o desconto histórico quando o próprio bot mediu a queda.
+        desconto = historico["desconto"] if historico_bom else 0
+        if nota < 90:
+            continue
+        try:
+            vendas = int(re.sub(r"\D", "", str(p.get("lastest_volume") or "0")) or 0)
+        except (TypeError, ValueError):
+            vendas = 0
+        if venda < config.PRECO_MIN or vendas < config.ALI_VENDAS_MIN:
+            continue
+        if not p.get("promotion_link") or not p.get("product_title"):
+            continue
         ofertas.append(Oferta(
             id=f"ali:{p.get('product_id')}",
             titulo=p["product_title"],
             link=p.get("product_detail_url", ""),
             preco=_reais(venda),
-            preco_antigo=_reais(original) if original > venda else "",
+            preco_antigo="",
             imagem=p.get("product_main_image_url", ""),
             cupom=cupom,
             loja="AliExpress",
@@ -398,20 +484,22 @@ def ofertas_aliexpress():
             cupom_texto=cupom_texto,
             preco_cupom=preco_cupom,
             desconto=desconto,
-            vendas=int(p.get("lastest_volume") or 0),
+            vendas=vendas,
+            preco_historico=(f"{desconto}% {historico['descricao']}" if historico_bom else ""),
         ))
-    # Prioridade: maior desconto primeiro, depois os mais vendidos
-    ofertas.sort(key=lambda o: (o.desconto, o.vendas), reverse=True)
-    log.info("%d ofertas boas na busca do AliExpress (tema: %s)", len(ofertas), tema)
+    ofertas.sort(key=lambda o: (o.vendas, o.desconto), reverse=True)
+    log.info("%d ofertas confirmadas no AliExpress (tema: %s; %d aguardando histórico ou cupom elegível)",
+             len(ofertas), tema, sem_historico_ou_cupom)
     return ofertas
 
 
-def coletar():
+def coletar(banco=None):
     CUPONS_VISTOS.clear()
     todas = []
     for canal in config.CANAIS_FONTE:
         todas.extend(ler_canal(canal))
     for url in config.FEEDS:
         todas.extend(ler_feed(url))
-    todas.extend(ofertas_aliexpress())
+    todas.extend(ofertas_aliexpress(banco))
     return todas
+
