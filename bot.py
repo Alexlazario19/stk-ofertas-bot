@@ -4,7 +4,7 @@
     python bot.py --teste     -> mostra o que postaria, sem postar nada
     python bot.py --verificar -> confere se as configurações estão certas
 
-Na VM, o agendador (cron) roda este arquivo a cada 10 minutos.
+Na VM, o agendador roda este arquivo a cada 5 minutos.
 """
 import fcntl
 import logging
