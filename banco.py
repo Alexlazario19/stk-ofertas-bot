@@ -180,7 +180,7 @@ class Banco:
             (produto_id, limite),
         ).fetchall()
         analise = None
-        if len(anteriores) >= 3 and anteriores[-1][1] - anteriores[0][1] >= 12 * 3600:
+        if len(anteriores) >= 2 and anteriores[-1][1] - anteriores[0][1] >= 4 * 3600:
             precos = [linha[0] for linha in anteriores]
             media, menor = sum(precos) / len(precos), min(precos)
             caiu_media = preco <= media * 0.90
