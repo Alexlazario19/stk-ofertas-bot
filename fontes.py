@@ -195,16 +195,22 @@ def _titulo(linhas):
 
 
 def _escolher_link(hrefs):
-    from lojas import identificar_loja
+    from lojas import SHOPEE, identificar_loja, limpar_url
 
     externos = [
         html.unescape(h) for h in hrefs
         if h.startswith("http") and "t.me/" not in h and "telegram." not in h
     ]
-    for h in externos:
-        if identificar_loja(h):
-            return h
-    return externos[0] if externos else ""
+    reconhecidos = [(identificar_loja(h), h) for h in externos]
+    primeiro = next(((loja, h) for loja, h in reconhecidos if loja), None)
+    if primeiro and primeiro[0] == SHOPEE:
+        shopee_links = [h for loja, h in reconhecidos if loja == SHOPEE]
+        # Posts como os do Peperaio incluem antes o link de uma campanha;
+        # o link do produto normalmente vem em seguida.
+        produto_direto = next((h for h in reversed(shopee_links)
+                               if limpar_url(SHOPEE, h)), None)
+        return produto_direto or shopee_links[-1]
+    return primeiro[1] if primeiro else (externos[0] if externos else "")
 
 
 def _antigo(achado, preco):
