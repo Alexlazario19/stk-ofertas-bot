@@ -157,7 +157,9 @@ ELETRONICOS_EXTRA = (
     "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
     "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
     "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
-    "gpu", "placa de vídeo", "placa de video", "cadeira gamer", "cadeira ergon",
+    "gpu", "placa de vídeo", "placa de video", "air cooler", "water cooler",
+    "cooler para processador", "cooler de processador", "cooler cpu", "ventoinha para pc",
+    "fan para pc", "cadeira gamer", "cadeira ergon",
     "cadeira escritório", "cadeira escritorio", "cadeira reclinável", "cadeira reclinavel",
     "mesa gamer", "automação residencial", "automacao residencial", "tomada smart",
     "interruptor inteligente", "controle infravermelho wifi", "sensor inteligente",
@@ -306,7 +308,7 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
             linhas.append(f"💳 {e(preco)} em outras formas de pagamento")
     elif preco:
         linhas.append(f"💵 Preço anunciado: <b>{e(preco)}</b>")
-    if loja == "AliExpress" and preco_historico:
+    if loja in ("AliExpress", "Shopee") and preco_historico:
         linhas.append(f"📊 {e(preco_historico)} no histórico observado pelo STK")
     if preco_app:
         linhas.append(f"📱 No app: <b>{e(preco_app)}</b>")
@@ -328,6 +330,14 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         linhas.append(f"🏷️ Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
     elif cupom:
         linhas.append(f"🏷️ Use o cupom: <code>{e(cupom)}</code>")
+    if cupons_dia:
+        codigos = [str(c[0] if isinstance(c, (tuple, list)) else c)
+                   for c in cupons_dia[:2]]
+        if codigos:
+            linhas.append(
+                f"🎟️ Cupons gerais {e(loja)}: "
+                + " • ".join(f"<code>{e(c)}</code>" for c in codigos)
+            )
 
     if _link_curto(link):
         linhas += ["", f"🔗 Ver oferta: {e(link)}"]
