@@ -153,6 +153,9 @@ def postar_cupons(banco, loja, teste=False):
     if loja == lojas.ALIEXPRESS:
         link = lojas.link_aliexpress("https://pt.aliexpress.com/") or ""
         campanhas = lojas.campanhas_aliexpress()
+    elif loja == lojas.SHOPEE:
+        link = lojas.link_shopee("https://shopee.com.br/") or "https://shopee.com.br/"
+        campanhas = []
     else:
         link = lojas.encurtar(lojas.link_amazon("https://www.amazon.com.br/") or "", "amazon") or ""
         campanhas = []
@@ -179,16 +182,20 @@ def processar(teste=False):
     ml = LinksML(banco)
     postadas = 0
     da_busca = 0  # ofertas da busca própria (AliExpress) nesta rodada
+    da_busca_shopee = 0
     try:
         dos_canais = 0
         ofertas = coletar(banco)
         for cupom, canal, loja_cupom in CUPONS_VISTOS:
             banco.guardar_cupom(cupom, canal, loja_cupom)
         validos = banco.cupons_validos()
+        validos_shopee = banco.cupons_validos(loja=lojas.SHOPEE)
         codigos_validos = {c for c, _, _ in validos}
         for oferta in ofertas:
             # Vagas separadas: MAX_POR_RODADA para os canais e ALI_POR_RODADA para a busca
-            if dos_canais >= config.MAX_POR_RODADA and da_busca >= config.ALI_POR_RODADA:
+            if (dos_canais >= config.MAX_POR_RODADA
+                    and da_busca >= config.ALI_POR_RODADA
+                    and da_busca_shopee >= config.SHOPEE_POR_RODADA):
                 break
             if banco.ja_visto(oferta.id):
                 continue
@@ -228,12 +235,19 @@ def processar(teste=False):
                 continue
 
             if oferta.link_afiliado:
-                # Oferta que já veio pronta da API da loja (ex: busca do AliExpress)
-                if da_busca >= config.ALI_POR_RODADA:
-                    continue
-                resultado = _oferta_pronta(oferta, banco, teste)
-                if resultado:
-                    da_busca += 1
+                # Limites independentes para as buscas próprias das lojas.
+                if oferta.loja == lojas.SHOPEE:
+                    if da_busca_shopee >= config.SHOPEE_POR_RODADA:
+                        continue
+                    resultado = _oferta_pronta(oferta, banco, teste)
+                    if resultado:
+                        da_busca_shopee += 1
+                else:
+                    if da_busca >= config.ALI_POR_RODADA:
+                        continue
+                    resultado = _oferta_pronta(oferta, banco, teste)
+                    if resultado:
+                        da_busca += 1
             else:
                 resultado = _oferta_de_canal(oferta, banco, ml, teste)
                 if resultado:
@@ -255,6 +269,8 @@ def processar(teste=False):
                     cupom = ""
                 if not cupom or cupom == "*":
                     cupons_dia = [c for c, _, _ in validos][:2]
+            elif nome_loja == lojas.SHOPEE and not cupom and not oferta.cupom_instrucao:
+                cupons_dia = [c for c, _, _ in validos_shopee][:2]
             preco, preco_antigo = oferta.preco, oferta.preco_antigo
             preco_pix, parcelas = oferta.preco_pix, oferta.parcelas
             texto = telegram_api.montar_mensagem(
@@ -293,7 +309,7 @@ def processar(teste=False):
                 log.info("Postado: %s", oferta.titulo[:60])
                 time.sleep(config.INTERVALO_POSTS)
         if not config.SILENCIOSO:
-            for loja_cupom in (lojas.ALIEXPRESS, lojas.AMAZON):
+            for loja_cupom in (lojas.ALIEXPRESS, lojas.AMAZON, lojas.SHOPEE):
                 postar_cupons(banco, loja_cupom, teste)
     finally:
         ml.fechar()
