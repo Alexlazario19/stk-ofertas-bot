@@ -380,6 +380,96 @@ TEMAS_ALIEXPRESS = [
     "roteador Wi-Fi 6 e acessórios de rede",
 ]
 
+TEMAS_SHOPEE = [
+    "ssd nvme", "memoria ram", "processador ryzen", "placa de video",
+    "monitor gamer", "teclado mecanico gamer", "mouse gamer", "headset gamer",
+    "air cooler", "water cooler", "gabinete gamer", "notebook gamer",
+    "cadeira gamer", "microfone para streaming", "webcam", "automacao alexa",
+    "roteador wifi",
+]
+
+
+def _preco_shopee(valor):
+    texto = re.sub(r"[^0-9,.]", "", str(valor or "")).strip()
+    if not texto:
+        return 0.0
+    if "," in texto and "." in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    else:
+        texto = texto.replace(",", ".")
+    try:
+        return float(texto)
+    except ValueError:
+        return 0.0
+
+
+def ofertas_shopee(banco=None):
+    """Busca produtos afiliados da Shopee; só publica quedas confirmadas no histórico."""
+    import lojas
+    import descricoes
+
+    if not config.SHOPEE_BUSCA:
+        return []
+    quantidade = max(1, min(config.SHOPEE_BUSCAS_POR_RODADA, len(TEMAS_SHOPEE)))
+    rodada = int(time.time() // 300)
+    inicio = (rodada * quantidade) % len(TEMAS_SHOPEE)
+    temas = [TEMAS_SHOPEE[(inicio + i) % len(TEMAS_SHOPEE)]
+             for i in range(quantidade)]
+    produtos = {}
+    for tema in temas:
+        resultados = lojas.buscar_shopee(tema, 10)
+        if not resultados:
+            palavras = tema.split()
+            amplo = " ".join(palavras[:2]) if len(palavras) > 1 else tema
+            if amplo.casefold() != tema.casefold():
+                resultados = lojas.buscar_shopee(amplo, 10)
+        for produto in resultados:
+            produto_id = str(produto.get("itemId") or "").strip()
+            if produto_id:
+                produtos.setdefault(produto_id, produto)
+    ofertas = []
+    for p in produtos.values():
+        titulo = str(p.get("productName") or "").strip()
+        produto_id = str(p.get("itemId") or "").strip()
+        preco = _preco_shopee(p.get("price"))
+        try:
+            desconto_api = int(p.get("priceDiscountRate") or 0)
+            nota = float(p.get("ratingStar") or 0)
+        except (TypeError, ValueError):
+            continue
+        if (not produto_id or not titulo or preco < config.PRECO_MIN
+                or desconto_api < 15 or nota < 4.5
+                or not descricoes.eh_eletronico(titulo)):
+            continue
+        historico = banco.registrar_preco_shopee(
+            produto_id, preco, config.SHOPEE_DESCONTO_MIN
+        ) if banco else None
+        if not (historico and historico.get("bom")
+                and historico.get("desconto", 0) >= config.SHOPEE_DESCONTO_MIN):
+            continue
+        link = p.get("productLink") or ""
+        afiliado = p.get("offerLink") or ""
+        if not link or not afiliado:
+            continue
+        ofertas.append(Oferta(
+            id=f"shopee:{produto_id}",
+            titulo=titulo,
+            link=link,
+            preco=_reais(preco),
+            imagem=p.get("imageUrl") or "",
+            loja="Shopee",
+            link_afiliado=afiliado,
+            chave=f"Shopee:{produto_id}",
+            desconto=historico["desconto"],
+            preco_historico=f"{historico['desconto']}% {historico['descricao']}",
+        ))
+    ofertas.sort(key=lambda o: o.desconto, reverse=True)
+    log.info("%d ofertas Shopee confirmadas no histórico (temas: %s)",
+             len(ofertas), ", ".join(temas))
+    return ofertas
+
+
+
 
 def _reais(valor):
     try:
@@ -511,5 +601,6 @@ def coletar(banco=None):
     for url in config.FEEDS:
         todas.extend(ler_feed(url))
     todas.extend(ofertas_aliexpress(banco))
+    todas.extend(ofertas_shopee(banco))
     return todas
 
