@@ -52,11 +52,15 @@ def loja_do_cupom(texto, links=()):
         return "AliExpress"
     if any(d in links_txt for d in ("amazon.com.br", "amzn.to", "link.amazon")):
         return "Amazon"
+    if any(d in links_txt for d in ("shopee.com.br", "shope.ee", "shp.ee")):
+        return "Shopee"
     t = texto.lower()
     if "aliexpress" in t:
         return "AliExpress"
     if "amazon" in t:
         return "Amazon"
+    if "shopee" in t:
+        return "Shopee"
     return None
 
 
