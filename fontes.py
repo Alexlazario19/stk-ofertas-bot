@@ -417,12 +417,20 @@ def ofertas_shopee(banco=None):
              for i in range(quantidade)]
     produtos = {}
     for tema in temas:
-        resultados = lojas.buscar_shopee(tema, 10)
-        if not resultados:
-            palavras = tema.split()
-            amplo = " ".join(palavras[:2]) if len(palavras) > 1 else tema
-            if amplo.casefold() != tema.casefold():
-                resultados = lojas.buscar_shopee(amplo, 10)
+        stop = {"para", "com", "de", "do", "da", "e", "em", "no", "na", "por"}
+        essenciais = [t for t in re.findall(r"[\wÀ-ÿ]+", tema.lower()) if t not in stop]
+        termos = [tema, " ".join(essenciais[:2])]
+        if essenciais:
+            termos.append(essenciais[0])
+        resultados = []
+        consultados = set()
+        for termo in termos:
+            if not termo or termo.casefold() in consultados:
+                continue
+            consultados.add(termo.casefold())
+            resultados = lojas.buscar_shopee(termo, 10)
+            if resultados:
+                break
         for produto in resultados:
             produto_id = str(produto.get("itemId") or "").strip()
             if produto_id:
