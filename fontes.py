@@ -161,6 +161,18 @@ def _linhas(html_msg):
     return [l.strip() for l in texto.splitlines() if l.strip()]
 
 
+def _imagem_canal(bloco):
+    """Extrai a foto anexada ao post no Telegram (a imagem fica fora do texto)."""
+    foto = re.search(
+        r'<a\b[^>]*class="[^"]*\btgme_widget_message_photo_wrap\b[^"]*"[^>]*>',
+        bloco, re.I,
+    )
+    if not foto:
+        return ""
+    fundo = re.search(r"""background-image\s*:\s*url\(\s*['"]?([^'")]+)""", foto.group(0), re.I)
+    return html.unescape(fundo.group(1)) if fundo else ""
+
+
 def _titulo(linhas):
     """Nome do produto: entre as primeiras linhas de texto, a mais descritiva.
     Evita pegar chamadas do canal de origem como "Precinho Black Label"."""
@@ -339,7 +351,7 @@ def ler_canal(canal):
                 titulo=titulo,
                 link=link,
                 preco=preco,
-                imagem="",
+                imagem=_imagem_canal(bloco),
                 preco_antigo=preco_antigo,
                 cupom=cupom.group(1).upper() if cupom
                 else ("*" if re.search(r"com\s+cupo|aplique o cupo|ative o cupo", texto, re.I) else ""),
