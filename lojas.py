@@ -265,6 +265,38 @@ def link_shopee(url_limpa):
     return ((dados.get("data") or {}).get("generateShortLink") or {}).get("shortLink")
 
 
+def buscar_shopee(keyword, quantidade=10):
+    """Pesquisa ofertas de produtos na API de afiliados da Shopee."""
+    if not (config.SHOPEE_APP_ID and config.SHOPEE_SECRET):
+        return []
+    consulta = (
+        "{ productOfferV2(keyword:" + json.dumps(keyword, ensure_ascii=True)
+        + ", listType:2, sortType:1, page:1, limit:" + str(max(1, min(50, int(quantidade))))
+        + ") { nodes { itemId productName price priceMin priceMax priceDiscountRate "
+          "sales ratingStar imageUrl productLink offerLink shopName } } }"
+    )
+    payload = json.dumps({"query": consulta}, separators=(",", ":"))
+    ts = int(time.time())
+    assinatura = assinatura_shopee(config.SHOPEE_APP_ID, ts, payload, config.SHOPEE_SECRET)
+    cabecalho = {
+        "Content-Type": "application/json",
+        "Authorization": f"SHA256 Credential={config.SHOPEE_APP_ID}, "
+        f"Timestamp={ts}, Signature={assinatura}",
+    }
+    try:
+        r = requests.post(SHOPEE_ENDPOINT, data=payload, headers=cabecalho, timeout=25)
+        dados = r.json()
+    except (requests.RequestException, ValueError) as e:
+        log.warning("Shopee: busca indisponível (%s)", type(e).__name__)
+        return []
+    if dados.get("errors"):
+        log.warning("Shopee: consulta de produtos recusada: %s",
+                    str(dados["errors"][0].get("message", ""))[:160])
+        return []
+    resultado = (dados.get("data") or {}).get("productOfferV2") or {}
+    return resultado.get("nodes") or []
+
+
 # ----------------------------------------------------------------------------
 # AliExpress: aliexpress.affiliate.link.generate (assinatura HMAC-SHA256)
 # ----------------------------------------------------------------------------
