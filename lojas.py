@@ -80,6 +80,9 @@ def limpar_url(loja, url):
         m = re.search(r"/(?:dp|gp/product|gp/aw/d)/([A-Z0-9]{10})", p.path, re.I)
         return f"https://www.amazon.com.br/dp/{m.group(1).upper()}" if m else None
     if loja == SHOPEE:
+        opaanlp = re.search(r"/opaanlp/(\d+)/(\d+)", p.path, re.I)
+        if opaanlp:
+            return f"https://shopee.com.br/product/{opaanlp.group(1)}/{opaanlp.group(2)}"
         if not re.search(r"(-i\.\d+\.\d+|/product/\d+/\d+)", p.path):
             return None
         return f"https://shopee.com.br{p.path}"
