@@ -50,7 +50,9 @@ CATEGORIAS = [
         "Imagem top pra assistir filmes, séries e o futebol!",
         "TV nova pra sala com preço de ocasião.",
     ]),
-    ("audio", ("fone", "headset", "headphone", "earbud", "caixa de som", "soundbar", "jbl", "airpods"), "🎧", [
+    ("audio", ("fone", "headset", "headphone", "earbud", "caixa de som", "soundbar", "speaker",
+                "alto-falante", "alto falante", "altofalante", "caixa acustica", "caixa acústica",
+                "jbl", "airpods"), "🎧", [
         "Som de qualidade pra curtir música, jogos e chamadas!",
         "Áudio caprichado sem pesar no bolso.",
         "Pra quem não abre mão de um som de respeito!",
@@ -155,11 +157,12 @@ ELETRONICOS_EXTRA = (
     "projetor", "impressora", "pendrive", "pen drive", "cartão de memória", "cartao de memoria",
     "hd externo", "ssd externo", "lâmpada inteligente", "lampada inteligente", "tomada inteligente",
     "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
-    "aspirador robô", "robô aspirador", "ventilador", "ar condicionado", "eletrônico", "eletronico",
+    "aspirador robô", "robô aspirador", "ar condicionado", "eletrônico", "eletronico",
     "console", "hub usb", "adaptador", "suporte para notebook", "microfone", "webcam", "gps",
-    "gpu", "placa de vídeo", "placa de video", "air cooler", "water cooler",
-    "cooler para processador", "cooler de processador", "cooler cpu", "ventoinha para pc",
-    "fan para pc", "cadeira gamer", "cadeira ergon",
+    "gpu", "placa de vídeo", "placa de video", "cadeira gamer", "cadeira ergon",
+    "air cooler", "water cooler", "cooler para processador", "cooler de cpu",
+    "cooler para gabinete", "fan para gabinete", "ventoinha para pc", "ventoinha de pc",
+    "fan de pc",
     "cadeira escritório", "cadeira escritorio", "cadeira reclinável", "cadeira reclinavel",
     "mesa gamer", "automação residencial", "automacao residencial", "tomada smart",
     "interruptor inteligente", "controle infravermelho wifi", "sensor inteligente",
@@ -169,19 +172,22 @@ ELETRONICOS_EXTRA = (
     # ferramentas elétricas
     "esmerilhadeira", "furadeira", "parafusadeira", "serra circular", "serra tico", "tico-tico",
     "lixadeira", "compressor", "lavadora de alta", "soprador", "chave de impacto", "multímetro",
-    "multimetro", "elétric", "eletric",
+    "multimetro",
 )
-NAO_ELETRONICOS = ("air fryer", "airfryer", "fritadeira elétrica", "fritadeira eletrica",
-                   "liquidificador", "cafeteira", "micro-ondas", "microondas", "batedeira",
-                   "mixer", "sanduicheira", "panela elétrica", "panela eletrica",
-                   "chaleira elétrica", "chaleira eletrica", "geladeira", "frigobar",
-                   "processador de alimentos", "espremedor", "torradeira",
-                   "jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
+NAO_ELETRONICOS = ("mixer", "liquidificador", "batedeira", "air fryer", "airfryer",
+                   "fritadeira", "sanduicheira", "panela elétrica", "panela eletrica",
+                   "micro-ondas", "microondas", "chaleira elétrica", "chaleira eletrica",
+                   "geladeira", "frigobar", "processador de alimentos", "espremedor", "torradeira",
+                   "toothbrush", "sonicare", "oral-b", "oral b",
+                   "escova de dentes elétrica", "escova de dentes eletrica",
+                   "cafeteira", "coffee maker", "coffeemaker", "maquina de cafe", "jogo de chaves", "jogo de cama", "jogo de copos", "jogo de pratos", "jogo de panelas", "conjunto de panelas", "kit de panelas", "frigideira",
                    "faqueiro", "talheres", "purificador", "refil para escova", "refil escova",
                    "escova elétrica", "escova eletrica", "escova dental", "escova de dentes",
                    "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
-                   "vinho", "cerveja", "chocolate", "fralda", "papel higiênico")
+                   "vinho", "cerveja", "chocolate", "fralda", "papel higiênico",
+                   "ventilador de mesa", "ventilador de teto", "ventilador portátil",
+                   "ventilador portatil", "mini ventilador", "ventilador usb")
 
 
 def eh_eletronico(titulo):
@@ -297,7 +303,7 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
     """Oferta direta: preço e condições primeiro, sem urgência ou desconto inventado."""
     e = html.escape
     _, emoji, frases = categoria(titulo)
-    linhas = [f"{emoji} <b>{e(nome_curto(titulo))}</b>", f"🏬 Loja: <b>{e(loja)}</b>"]
+    linhas = [f"{emoji} <b>{e(nome_curto(titulo))}</b>", f"🏪 Loja: <b>{e(loja)}</b>"]
     itens = destaques(titulo)
     if itens:
         linhas += [f"• {e(i)}" for i in itens[:2]]
@@ -308,7 +314,7 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
             linhas.append(f"💳 {e(preco)} em outras formas de pagamento")
     elif preco:
         linhas.append(f"💵 Preço anunciado: <b>{e(preco)}</b>")
-    if loja in ("AliExpress", "Shopee") and preco_historico:
+    if loja == "AliExpress" and preco_historico:
         linhas.append(f"📊 {e(preco_historico)} no histórico observado pelo STK")
     if preco_app:
         linhas.append(f"📱 No app: <b>{e(preco_app)}</b>")
@@ -330,14 +336,6 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         linhas.append(f"🏷️ Cupom <code>{e(cupom)}</code>: {e(cupom_texto)}{final}")
     elif cupom:
         linhas.append(f"🏷️ Use o cupom: <code>{e(cupom)}</code>")
-    if cupons_dia:
-        codigos = [str(c[0] if isinstance(c, (tuple, list)) else c)
-                   for c in cupons_dia[:2]]
-        if codigos:
-            linhas.append(
-                f"🎟️ Cupons gerais {e(loja)}: "
-                + " • ".join(f"<code>{e(c)}</code>" for c in codigos)
-            )
 
     if _link_curto(link):
         linhas += ["", f"🔗 Ver oferta: {e(link)}"]
@@ -354,9 +352,8 @@ def montar(titulo, preco, loja, link, preco_antigo="", cupom="", rng=random, pre
         visivel = html.unescape(re.sub(r"<[^>]+>", "", "\n".join(linhas)))
         return len(visivel.encode("utf-16-le")) // 2
 
-    while tamanho() > LIMITE and any(l.startswith("✅") for l in linhas):
-        linhas.remove(next(l for l in reversed(linhas) if l.startswith("✅")))
+    while tamanho() > LIMITE and any(l.startswith("• ") for l in linhas):
+        linhas.remove(next(l for l in reversed(linhas) if l.startswith("• ")))
     if tamanho() > LIMITE:
         linhas = [l for l in linhas if not l.startswith("<i>")]
     return "\n".join(linhas)
-

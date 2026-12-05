@@ -1,8 +1,13 @@
 .env
+.env.*
+!.env.example
 ml_sessao.json
 ml_erro.png
 ofertas.db
+ofertas.db-shm
+ofertas.db-wal
 bot.log
+bot.log.*
 .bot.lock
 .venv/
 .venv-login/

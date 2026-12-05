@@ -40,7 +40,7 @@ SELETORES_ETIQUETA = [
 ]
 
 LINK_GERADO = re.compile(
-    r"https://(?:www\.)?mercadolivre\.com(?:\.br)?/(?:sec|social)/[A-Za-z0-9_\-/?=&.]+"
+    r"https://(?:(?:www\.)?mercadolivre\.com(?:\.br)?/(?:sec|social)/|(?:www\.)?meli\.la/)[A-Za-z0-9_\-/?=&.]+"
 )
 
 

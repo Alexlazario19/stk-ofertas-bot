@@ -257,4 +257,3 @@ class Banco:
         self.con.execute("DELETE FROM historico_precos_ali WHERE quando<?", (int(time.time()) - 90 * 86400,))
         self.con.execute("DELETE FROM historico_precos_shopee WHERE quando<?", (int(time.time()) - 90 * 86400,))
         self.con.commit()
-

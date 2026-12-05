@@ -1,0 +1,16 @@
+[Unit]
+Description=Bot automático de ofertas STK
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=stkbot
+Group=stkbot
+WorkingDirectory=/opt/stk-ofertas-bot
+EnvironmentFile=/opt/stk-ofertas-bot/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/stk-ofertas-bot/.venv/bin/python /opt/stk-ofertas-bot/bot.py
+StandardOutput=append:/var/log/stk-ofertas-bot.log
+StandardError=append:/var/log/stk-ofertas-bot.log
+TimeoutStartSec=15min

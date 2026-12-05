@@ -43,33 +43,20 @@ def limpar_titulo(titulo, limite=110):
 
 def postar(texto, imagem="", link=""):
     silencio = {"disable_notification": True} if config.SILENCIOSO else {}
-    if imagem:
-        dados = {"chat_id": config.TELEGRAM_CANAL, "caption": texto, "parse_mode": "HTML", **silencio}
-        if isinstance(imagem, bytes):
-            ok = _chamar("sendPhoto", dados, {"photo": ("produto.jpg", imagem, "image/jpeg")})
-        else:
-            ok = _chamar("sendPhoto", {**dados, "photo": imagem})
-            if not ok and isinstance(imagem, str):
-                # Alguns hosts recusam a leitura direta da foto pelo Telegram.
-                # Baixa a imagem na VPS e reenvia como arquivo.
-                try:
-                    r = requests.get(imagem, headers={"User-Agent": config.USER_AGENT}, timeout=(5, 15))
-                    if r.status_code == 200 and r.headers.get("content-type", "").lower().startswith("image/") and len(r.content) > 2000:
-                        ok = _chamar("sendPhoto", dados, {"photo": ("produto.jpg", r.content, "image/jpeg")})
-                except requests.RequestException as e:
-                    log.warning("Não consegui baixar a foto para reenviar: %s", e)
-        if ok:
-            return True
-        log.info("Imagem falhou, mandando só o texto.")
-    dados = {
-        "chat_id": config.TELEGRAM_CANAL, "text": texto, "parse_mode": "HTML",
-        "link_preview_options": {"is_disabled": True}, **silencio,
-    }
-    return _chamar("sendMessage", dados)
+    if not imagem:
+        log.warning("Publicacao recusada: nao ha foto do produto.")
+        return False
+    dados = {"chat_id": config.TELEGRAM_CANAL, "caption": texto, "parse_mode": "HTML", **silencio}
+    if isinstance(imagem, bytes):
+        ok = _chamar("sendPhoto", dados, {"photo": ("produto.jpg", imagem, "image/jpeg")})
+    else:
+        ok = _chamar("sendPhoto", {**dados, "photo": imagem})
+    if not ok:
+        log.warning("Foto nao foi aceita pelo Telegram; oferta nao publicada sem imagem.")
+    return ok
 
 
 def avisar_admin(texto):
     if not config.TELEGRAM_ADMIN_ID:
         return
     _chamar("sendMessage", {"chat_id": config.TELEGRAM_ADMIN_ID, "text": "🤖 " + texto})
-

@@ -87,7 +87,13 @@ def _oferta_pronta(oferta, banco, teste):
         if curto and len(curto) <= 60:
             link = curto
         log.info("AliExpress: link %s (%d caracteres)", "curto" if len(link) <= 60 else "longo", len(link))
-    return oferta.chave, oferta.loja, link, oferta.imagem or None
+    imagem = lojas.baixar_imagem_oficial(oferta.loja, oferta.imagem, oferta.link) if oferta.imagem else None
+    produto = oferta.link or ""
+    if not imagem and oferta.loja == lojas.ALIEXPRESS and not produto:
+        produto = f"https://www.aliexpress.com/item/{oferta.chave.split(':')[-1]}.html"
+    if not imagem and produto:
+        imagem = lojas.foto_produto(oferta.loja, produto)
+    return oferta.chave, oferta.loja, link, imagem
 
 
 def _oferta_de_canal(oferta, banco, ml, teste):
@@ -128,12 +134,12 @@ def _oferta_de_canal(oferta, banco, ml, teste):
         if not teste and not (loja == lojas.MERCADO_LIVRE and ml.desligado):
             banco.marcar(oferta.id, "falhou")
         return None
-    # Prefere a foto oficial; se a loja bloquear o acesso, aproveita a imagem
-    # já capturada do post de origem para não publicar a oferta sem foto.
-    foto = lojas.foto_produto(loja, url_limpa)
-    if not foto and oferta.imagem:
-        foto = lojas._baixar_imagem(oferta.imagem) or oferta.imagem
-    return chave, loja, link_final, foto
+    # Evita reutilizar artes dos canais de origem, que podem conter a marca
+    # de outra página. A foto sempre vem do anúncio original.
+    imagem = lojas.foto_produto(loja, url_limpa)
+    if not imagem:
+        log.info("Sem foto oficial para '%s'; oferta será descartada", oferta.titulo[:60])
+    return chave, loja, link_final, imagem
 
 
 def postar_cupons(banco, loja, teste=False):
@@ -153,9 +159,6 @@ def postar_cupons(banco, loja, teste=False):
     if loja == lojas.ALIEXPRESS:
         link = lojas.link_aliexpress("https://pt.aliexpress.com/") or ""
         campanhas = lojas.campanhas_aliexpress()
-    elif loja == lojas.SHOPEE:
-        link = lojas.link_shopee("https://shopee.com.br/") or "https://shopee.com.br/"
-        campanhas = []
     else:
         link = lojas.encurtar(lojas.link_amazon("https://www.amazon.com.br/") or "", "amazon") or ""
         campanhas = []
@@ -181,7 +184,7 @@ def processar(teste=False):
     banco.limpar_antigos()
     ml = LinksML(banco)
     postadas = 0
-    da_busca = 0  # ofertas da busca própria (AliExpress) nesta rodada
+    da_busca_ali = 0
     da_busca_shopee = 0
     try:
         dos_canais = 0
@@ -189,13 +192,12 @@ def processar(teste=False):
         for cupom, canal, loja_cupom in CUPONS_VISTOS:
             banco.guardar_cupom(cupom, canal, loja_cupom)
         validos = banco.cupons_validos()
-        validos_shopee = banco.cupons_validos(loja=lojas.SHOPEE)
         codigos_validos = {c for c, _, _ in validos}
         for oferta in ofertas:
-            # Vagas separadas: MAX_POR_RODADA para os canais e ALI_POR_RODADA para a busca
+            # Vagas separadas para canais e buscas próprias de cada loja.
             if (dos_canais >= config.MAX_POR_RODADA
-                    and da_busca >= config.ALI_POR_RODADA
-                    and da_busca_shopee >= config.SHOPEE_POR_RODADA):
+                    and da_busca_ali >= config.ALI_POR_RODADA
+                    and da_busca_shopee >= (config.SHOPEE_POR_RODADA if config.SHOPEE_BUSCA else 0)):
                 break
             if banco.ja_visto(oferta.id):
                 continue
@@ -219,12 +221,21 @@ def processar(teste=False):
             # Filtro de qualidade: nada muito barato nem com desconto fraco
             pct = oferta.desconto or descricoes.desconto(oferta.preco, oferta.preco_antigo)
             valor = descricoes._valor(oferta.preco) if oferta.preco else 0
-            if (valor and valor < config.PRECO_MIN) or (oferta.preco_antigo and pct < config.DESCONTO_MIN_CANAIS):
+            eh_ml = loja_analise == lojas.MERCADO_LIVRE
+            preco_minimo_invalido = (valor < config.ML_PRECO_MIN if eh_ml
+                                     else bool(valor and valor < config.PRECO_MIN))
+            desconto_fonte_minimo = config.ML_DESCONTO_MIN if eh_ml else config.DESCONTO_MIN_CANAIS
+            if (preco_minimo_invalido
+                    or (oferta.preco_antigo and pct < desconto_fonte_minimo)):
                 analisar("preço ou desconto abaixo do filtro")
                 if not teste:
                     banco.marcar(oferta.id, "fraca")
                 continue
-            if config.DESCONTO_MIN and pct < config.DESCONTO_MIN:
+            desconto_minimo_atual = config.ML_DESCONTO_MIN if eh_ml else config.DESCONTO_MIN
+            # No ML, não aplica o piso de 50% do modo noturno; mantém 10% quando
+            # o canal informa preço anterior e aceita anúncio sem referência antiga.
+            if (desconto_minimo_atual and pct < desconto_minimo_atual
+                    and not (eh_ml and not oferta.preco_antigo)):
                 analisar("abaixo do mínimo configurado")
                 continue  # sem marcar: pode sair de dia, se ainda estiver valendo
             if config.SO_ELETRONICOS and not descricoes.eh_eletronico(oferta.titulo):
@@ -235,19 +246,19 @@ def processar(teste=False):
                 continue
 
             if oferta.link_afiliado:
-                # Limites independentes para as buscas próprias das lojas.
-                if oferta.loja == lojas.SHOPEE:
-                    if da_busca_shopee >= config.SHOPEE_POR_RODADA:
-                        continue
-                    resultado = _oferta_pronta(oferta, banco, teste)
-                    if resultado:
+                # Oferta pronta da busca própria da loja.
+                contador_loja = "shopee" if oferta.loja == lojas.SHOPEE else "ali"
+                limite_loja = (config.SHOPEE_POR_RODADA if contador_loja == "shopee"
+                               else config.ALI_POR_RODADA)
+                atual_loja = da_busca_shopee if contador_loja == "shopee" else da_busca_ali
+                if atual_loja >= limite_loja:
+                    continue
+                resultado = _oferta_pronta(oferta, banco, teste)
+                if resultado:
+                    if contador_loja == "shopee":
                         da_busca_shopee += 1
-                else:
-                    if da_busca >= config.ALI_POR_RODADA:
-                        continue
-                    resultado = _oferta_pronta(oferta, banco, teste)
-                    if resultado:
-                        da_busca += 1
+                    else:
+                        da_busca_ali += 1
             else:
                 resultado = _oferta_de_canal(oferta, banco, ml, teste)
                 if resultado:
@@ -256,6 +267,19 @@ def processar(teste=False):
                 analisar("link ou duplicidade não passou")
                 continue
             chave, nome_loja, link_final, imagem = resultado
+
+            if not imagem and not teste:
+                analisar("sem foto oficial")
+                banco.marcar(oferta.id, "sem_foto")
+                if oferta.link_afiliado:
+                    if oferta.loja == lojas.SHOPEE:
+                        da_busca_shopee = max(0, da_busca_shopee - 1)
+                    else:
+                        da_busca_ali = max(0, da_busca_ali - 1)
+                else:
+                    dos_canais = max(0, dos_canais - 1)
+                log.info("Oferta não publicada sem imagem oficial: %s", oferta.titulo[:60])
+                continue
 
             # Link que aparece escrito no post: encurtado (o original continua
             # sendo usado na prévia da loja)
@@ -269,8 +293,6 @@ def processar(teste=False):
                     cupom = ""
                 if not cupom or cupom == "*":
                     cupons_dia = [c for c, _, _ in validos][:2]
-            elif nome_loja == lojas.SHOPEE and not cupom and not oferta.cupom_instrucao:
-                cupons_dia = [c for c, _, _ in validos_shopee][:2]
             preco, preco_antigo = oferta.preco, oferta.preco_antigo
             preco_pix, parcelas = oferta.preco_pix, oferta.parcelas
             texto = telegram_api.montar_mensagem(
@@ -291,8 +313,7 @@ def processar(teste=False):
                 postadas += 1
                 continue
 
-            if imagem:
-                imagem = marca.aplicar(imagem)  # marca d'água com a foto do canal
+            imagem = marca.aplicar(imagem)  # marca d'água na foto oficial do anúncio
             if config.DISCORD_WEBHOOK:
                 discord_api.postar(texto, imagem)
             if telegram_api.postar(texto, imagem, link_final):
@@ -309,7 +330,7 @@ def processar(teste=False):
                 log.info("Postado: %s", oferta.titulo[:60])
                 time.sleep(config.INTERVALO_POSTS)
         if not config.SILENCIOSO:
-            for loja_cupom in (lojas.ALIEXPRESS, lojas.AMAZON, lojas.SHOPEE):
+            for loja_cupom in (lojas.ALIEXPRESS, lojas.AMAZON):
                 postar_cupons(banco, loja_cupom, teste)
     finally:
         ml.fechar()
@@ -425,4 +446,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

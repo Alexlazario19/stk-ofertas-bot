@@ -34,9 +34,10 @@ AMAZON_TAG = _txt("AMAZON_TAG")
 SHOPEE_APP_ID = _txt("SHOPEE_APP_ID")
 SHOPEE_SECRET = _txt("SHOPEE_SECRET")
 SHOPEE_BUSCA = _txt("SHOPEE_BUSCA", "1") == "1" and bool(SHOPEE_APP_ID and SHOPEE_SECRET)
-SHOPEE_BUSCAS_POR_RODADA = _int("SHOPEE_BUSCAS_POR_RODADA", 1)
+SHOPEE_DESCONTO_MIN = _int("SHOPEE_DESCONTO_MIN", 10)
+SHOPEE_PRECO_MIN = _int("SHOPEE_PRECO_MIN", 15)
+SHOPEE_BUSCAS_POR_RODADA = _int("SHOPEE_BUSCAS_POR_RODADA", 3)
 SHOPEE_POR_RODADA = _int("SHOPEE_POR_RODADA", 1)
-SHOPEE_DESCONTO_MIN = _int("SHOPEE_DESCONTO_MIN", 7)  # queda real vs. histórico observado
 
 ALI_APP_KEY = _txt("ALI_APP_KEY")
 ALI_APP_SECRET = _txt("ALI_APP_SECRET")
@@ -49,6 +50,8 @@ ALI_POR_RODADA = _int("ALI_POR_RODADA", 2)  # quantas ofertas da busca por rodad
 
 ML_ATIVO = _txt("ML_ATIVO", "1") == "1"
 ML_ETIQUETA = _txt("ML_ETIQUETA")
+ML_DESCONTO_MIN = _int("ML_DESCONTO_MIN", 5)  # filtro mais leve só para o Mercado Livre
+ML_PRECO_MIN = _int("ML_PRECO_MIN", 15)  # piso próprio do ML; demais lojas mantêm PRECO_MIN
 ML_SESSAO = PASTA / "ml_sessao.json"
 
 MAX_POR_RODADA = _int("MAX_POR_RODADA", 1)
@@ -78,4 +81,3 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 )
-

@@ -26,6 +26,9 @@ def _para_markdown(texto_html):
 def postar(texto_html, imagem=None):
     if not config.DISCORD_WEBHOOK:
         return False
+    if not imagem:
+        log.warning("Publicacao no Discord recusada: nao ha foto do produto.")
+        return False
     conteudo = _para_markdown(texto_html)
     try:
         if isinstance(imagem, bytes):

@@ -4,7 +4,6 @@ Amazon, Shopee e AliExpress são resolvidas aqui.
 O Mercado Livre fica em mercadolivre.py, porque precisa do navegador.
 """
 import hashlib
-from html import unescape as _html_unescape
 import hmac
 import json
 import logging
@@ -80,12 +79,15 @@ def limpar_url(loja, url):
         m = re.search(r"/(?:dp|gp/product|gp/aw/d)/([A-Z0-9]{10})", p.path, re.I)
         return f"https://www.amazon.com.br/dp/{m.group(1).upper()}" if m else None
     if loja == SHOPEE:
-        opaanlp = re.search(r"/opaanlp/(\d+)/(\d+)", p.path, re.I)
-        if opaanlp:
-            return f"https://shopee.com.br/product/{opaanlp.group(1)}/{opaanlp.group(2)}"
-        if not re.search(r"(-i\.\d+\.\d+|/product/\d+/\d+)", p.path):
+        # Além do formato público /product/ e slug-i.shop.item, alguns posts
+        # usam o caminho interno /opaanlp/shop/item para links de afiliado.
+        m = re.search(r"(?:-i\.(\d+)\.(\d+)|/product/(\d+)/(\d+)|/opaanlp/(\d+)/(\d+))", p.path)
+        if not m:
             return None
-        return f"https://shopee.com.br{p.path}"
+        loja_id, produto_id = next((a, b) for a, b in
+                                   ((m.group(1), m.group(2)), (m.group(3), m.group(4)),
+                                    (m.group(5), m.group(6))) if a and b)
+        return f"https://shopee.com.br/product/{loja_id}/{produto_id}"
     if loja == ALIEXPRESS:
         m = re.search(r"/item/(\d+)\.html", p.path)
         return f"https://pt.aliexpress.com/item/{m.group(1)}.html" if m else None
@@ -121,92 +123,96 @@ def resolver_produto(url):
 # ----------------------------------------------------------------------------
 # Dados do produto direto da loja (título e foto próprios, não do canal de origem)
 # ----------------------------------------------------------------------------
-_OG_IMAGE = re.compile(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', re.I)
+_OG_TAG = re.compile(r'<meta\b(?=[^>]*(?:property|name)=["\']og:image["\'])[^>]*>', re.I)
+_OG_CONTENT = re.compile(r'\bcontent\s*=\s*(["\'])(.*?)\1', re.I | re.S)
 _AMZ_TITULO = re.compile(r'<span[^>]+id="productTitle"[^>]*>(.*?)</span>', re.S)
 _AMZ_IMAGEM = re.compile(r'data-old-hires="(https://[^"]+)"|"hiRes":"(https://[^"]+)"')
+_CDN_IMAGENS = {
+    AMAZON: ("media-amazon.com", "images-amazon.com"),
+    ALIEXPRESS: ("alicdn.com", "aliexpress-media.com"),
+    SHOPEE: ("susercontent.com", "shopee.com.br"),
+    MERCADO_LIVRE: ("mlstatic.com", "mercadolibre.com", "mercadolivre.com.br"),
+}
+
+
+def _imagem_og(texto):
+    tag = _OG_TAG.search(texto)
+    if not tag:
+        return ""
+    conteudo = _OG_CONTENT.search(tag.group(0))
+    if not conteudo:
+        return ""
+    import html as _html
+    return _html.unescape(conteudo.group(2)).strip()
 
 
 def dados_produto(loja, url_limpa):
-    """Tenta pegar título e foto na página da loja. Retorna ("", "") se a loja
-    bloquear (é normal a Amazon pedir captcha para servidores)."""
-    if loja != AMAZON:
+    """Lê nome e imagem OG da página oficial do produto, quando disponível."""
+    if loja not in _CDN_IMAGENS:
         return "", ""
     try:
         r = _sessao.get(url_limpa, timeout=(3, 8))
     except requests.RequestException:
         return "", ""
-    if r.status_code != 200 or "captcha" in r.text[:20000].lower():
+    if (r.status_code != 200 or identificar_loja(r.url) != loja
+            or "captcha" in r.text[:20000].lower()):
         return "", ""
-    titulo = _AMZ_TITULO.search(r.text)
+    titulo = _AMZ_TITULO.search(r.text) if loja == AMAZON else None
     titulo = re.sub(r"\s+", " ", titulo.group(1)).strip() if titulo else ""
-    imagem = _AMZ_IMAGEM.search(r.text) or _OG_IMAGE.search(r.text)
+    imagem = _AMZ_IMAGEM.search(r.text) if loja == AMAZON else None
     imagem = next((g for g in imagem.groups() if g), "") if imagem else ""
+    imagem = imagem or _imagem_og(r.text)
     import html as _html
     return _html.unescape(titulo), imagem
 
 
-def _baixar_imagem(url):
-    if not url:
+def baixar_imagem_oficial(loja, url, referer=""):
+    """Baixa imagem somente de um CDN oficial reconhecido da loja."""
+    if loja not in _CDN_IMAGENS or not url:
+        return None
+    host = (urlparse(url).hostname or "").lower()
+    if not url.startswith("https://") or not any(
+            host == dominio or host.endswith("." + dominio)
+            for dominio in _CDN_IMAGENS[loja]):
         return None
     try:
-        r = _sessao.get(url, timeout=(3, 8))
+        r = _sessao.get(url, headers={"Referer": referer} if referer else {}, timeout=(3, 6))
     except requests.RequestException:
         return None
-    if r.status_code == 200 and r.headers.get("content-type", "").lower().startswith("image/") and len(r.content) > 2000:
+    host_final = (urlparse(r.url).hostname or "").lower()
+    if not any(host_final == d or host_final.endswith("." + d) for d in _CDN_IMAGENS[loja]):
+        return None
+    tipo = r.headers.get("content-type", "").split(";", 1)[0].lower()
+    if r.status_code == 200 and tipo in {"image/jpeg", "image/png", "image/webp"} and len(r.content) > 2000:
         return r.content
     return None
 
 
-def _foto_open_graph(url):
-    try:
-        r = _sessao.get(url, timeout=(4, 8))
-    except requests.RequestException:
-        return None
-    if r.status_code != 200 or "captcha" in r.text[:20000].lower():
-        return None
-    for tag in re.findall(r"<meta\\b[^>]*>", r.text[:500000], re.I):
-        if not re.search(r"(?:property|name)\\s*=\\s*['\\\"]og:image(?:\\:secure_url)?['\\\"]", tag, re.I):
-            continue
-        m = re.search(r"content\\s*=\\s*['\\\"]([^'\\\"]+)", tag, re.I)
-        if m:
-            foto = _baixar_imagem(_html_unescape(m.group(1)))
-            if foto:
-                return foto
-    return None
-
-
 def foto_produto(loja, url_limpa):
-    """Baixa uma foto do anúncio para publicar sem a prévia automática do link."""
+    """Baixa uma imagem do CDN oficial da loja; nunca usa arte do canal fonte."""
+    if loja not in _CDN_IMAGENS:
+        return None
+    candidatas = []
     if loja == AMAZON:
         m = re.search(r"/dp/([A-Z0-9]{10})", url_limpa)
         if m:
             asin = m.group(1)
-            candidatas = [
+            candidatas.extend([
                 f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_SL1000_.jpg",
                 f"https://m.media-amazon.com/images/P/{asin}.01._SCLZZZZZZZ_.jpg",
                 f"https://images-na.ssl-images-amazon.com/images/P/{asin}.01.LZZZZZZZ.jpg",
-            ]
-            for imagem_url in candidatas:
-                foto = _baixar_imagem(imagem_url)
-                if foto:
-                    return foto
-    elif loja == ALIEXPRESS:
-        m = re.search(r"/item/(\d+)\.html", url_limpa)
-        if m:
-            produto = chamar_ali(
-                "aliexpress.affiliate.productdetail.get",
-                {"product_ids": m.group(1), "fields": "product_main_image_url",
-                 "target_currency": "BRL", "target_language": "PT", "country": "BR"},
-            )
-            try:
-                produtos = produto["products"]["product"] or []
-            except (KeyError, TypeError):
-                produtos = []
-            for item in produtos:
-                foto = _baixar_imagem(item.get("product_main_image_url", ""))
-                if foto:
-                    return foto
-    return _foto_open_graph(url_limpa)
+            ])
+    _, imagem = dados_produto(loja, url_limpa)
+    if imagem:
+        from urllib.parse import urljoin
+        candidatas.append(urljoin(url_limpa, imagem))
+    for url in candidatas:
+        dados = baixar_imagem_oficial(loja, url, url_limpa)
+        if dados:
+            return dados
+    return None
+
+
 # ----------------------------------------------------------------------------
 # Amazon: basta acrescentar a tag
 # ----------------------------------------------------------------------------
@@ -268,36 +274,46 @@ def link_shopee(url_limpa):
     return ((dados.get("data") or {}).get("generateShortLink") or {}).get("shortLink")
 
 
-def buscar_shopee(keyword, quantidade=10):
-    """Pesquisa ofertas de produtos na API de afiliados da Shopee."""
+def buscar_shopee(palavra, quantidade=20):
+    """Busca produtos elegíveis na Affiliate Open API da Shopee."""
     if not (config.SHOPEE_APP_ID and config.SHOPEE_SECRET):
         return []
-    consulta = (
-        "{ productOfferV2(keyword:" + json.dumps(keyword, ensure_ascii=True)
-        + ", listType:2, sortType:1, page:1, limit:" + str(max(1, min(50, int(quantidade))))
-        + ") { nodes { itemId productName price priceMin priceMax priceDiscountRate "
-          "sales ratingStar imageUrl productLink offerLink shopName } } }"
+    query = (
+        "{ productOfferV2(keyword:%s,page:1,limit:%d) { "
+        "nodes { itemId productName offerLink imageUrl priceMin priceMax "
+        "priceDiscountRate commissionRate } pageInfo { page limit hasNextPage } } }"
+        % (json.dumps(str(palavra)), max(1, min(int(quantidade), 20)))
     )
-    payload = json.dumps({"query": consulta}, separators=(",", ":"))
-    ts = int(time.time())
-    assinatura = assinatura_shopee(config.SHOPEE_APP_ID, ts, payload, config.SHOPEE_SECRET)
-    cabecalho = {
-        "Content-Type": "application/json",
-        "Authorization": f"SHA256 Credential={config.SHOPEE_APP_ID}, "
-        f"Timestamp={ts}, Signature={assinatura}",
-    }
-    try:
-        r = requests.post(SHOPEE_ENDPOINT, data=payload, headers=cabecalho, timeout=25)
-        dados = r.json()
-    except (requests.RequestException, ValueError) as e:
-        log.warning("Shopee: busca indisponível (%s)", type(e).__name__)
-        return []
-    if dados.get("errors"):
-        log.warning("Shopee: consulta de produtos recusada: %s",
-                    str(dados["errors"][0].get("message", ""))[:160])
-        return []
-    resultado = (dados.get("data") or {}).get("productOfferV2") or {}
-    return resultado.get("nodes") or []
+    payload = json.dumps({"query": query}, separators=(",", ":"))
+    for tentativa in range(2):
+        ts = int(time.time())
+        assinatura = assinatura_shopee(config.SHOPEE_APP_ID, ts, payload, config.SHOPEE_SECRET)
+        cabecalho = {
+            "Content-Type": "application/json",
+            "Authorization": f"SHA256 Credential={config.SHOPEE_APP_ID}, "
+            f"Timestamp={ts}, Signature={assinatura}",
+        }
+        try:
+            resposta = requests.post(SHOPEE_ENDPOINT, data=payload,
+                                     headers=cabecalho, timeout=(5, 15))
+            dados = resposta.json()
+        except (requests.RequestException, ValueError) as e:
+            if tentativa == 0:
+                time.sleep(1)
+                continue
+            log.warning("Shopee: busca falhou para '%s': %s", palavra, type(e).__name__)
+            return []
+        erros = dados.get("errors") or []
+        if erros:
+            if tentativa == 0:
+                time.sleep(1)
+                continue
+            log.warning("Shopee: API recusou a busca de '%s': %s", palavra,
+                        str(erros[0].get("message", "erro"))[:120])
+            return []
+        resposta = (dados.get("data") or {}).get("productOfferV2") or {}
+        return resposta.get("nodes") or []
+    return []
 
 
 # ----------------------------------------------------------------------------
@@ -451,4 +467,3 @@ def loja_configurada(loja):
     if loja == MERCADO_LIVRE:
         return config.ML_ATIVO and config.ML_SESSAO.exists()
     return False
-

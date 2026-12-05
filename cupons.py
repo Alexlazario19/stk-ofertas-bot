@@ -93,4 +93,3 @@ def instrucao(texto):
 def moedas(texto):
     m = _MOEDAS.search(texto)
     return int(m.group(1)) if m else 0
-

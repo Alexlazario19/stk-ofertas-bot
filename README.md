@@ -1,90 +1,33 @@
-# Bot do STK OFERTAS
+# STK Ofertas Bot
 
-Bot do canal STK OFERTAS, executado automaticamente na **VPS** pelo agendador do sistema:
+Bot de ofertas para o canal STK OFERTAS, com publicações de lojas afiliadas e produtos do nicho de tecnologia e setup.
 
-1. lê as ofertas mais recentes de canais públicos de promoção do Telegram;
-2. descobre o produto por trás de cada link (inclusive encurtadores como `link.amazon` e `amzn.to`);
-3. troca o link pelo **seu link de afiliado**;
-4. reescreve a oferta no estilo do STK OFERTAS (chamada, título limpo, preço, desconto, cupom e assinatura própria) e posta no canal;
-5. não repete ofertas e te avisa no privado do Telegram se algo der errado.
+## Fonte de verdade e produção
 
-O GitHub Actions fica disponível apenas para execução manual; a VPS é o único agendamento automático. Amazon e AliExpress estão configurados. Shopee depende das credenciais e o Mercado Livre depende de sessão ativa do navegador.
+- A VPS é a única instância de produção. Ela executa o bot pelo timer `stk-ofertas-bot.timer`.
+- A configuração systemd verificada está em `deploy/systemd/`; o timer está programado para cada 5 minutos.
+- Este repositório foi sincronizado com o código da VPS em 05/12/2026. Enviar código ao GitHub não faz deploy.
+- `.github/workflows/bot.yml` permanece manual. Não acione esse workflow enquanto o timer da VPS estiver ativo, pois os dois podem publicar no mesmo canal.
+- `instalar.sh` é um instalador antigo com cron e não representa a produção atual; não o execute na VPS ativa.
+- Para preparar o ambiente de desenvolvimento e continuar em outros dispositivos, siga [GUIA-CLOUD.md](GUIA-CLOUD.md).
 
----
+## Escopo do canal
 
-## Configuração (Settings → Secrets and variables → Actions)
+O foco é PC, componentes, eletrônicos, setup gamer, jogos, cadeiras gamer e ergonômicas, automação residencial/Alexa, TVs, celulares e áudio, incluindo soundbars. Eletrodomésticos de cozinha e itens fora do nicho devem ser filtrados.
 
-### Secrets (aba "Secrets")
+As ofertas publicadas precisam ter foto original válida do anúncio e identificar a loja na descrição. Não reutilize artes de canais de terceiros nem publique somente texto quando a imagem não puder ser obtida.
 
-| Nome | O que é |
-|---|---|
-| `TELEGRAM_TOKEN` | Token do bot (conversa com o @BotFather) |
-| `TELEGRAM_CANAL` | ID do canal (`-1006073997413`) |
-| `TELEGRAM_ADMIN_ID` | Seu ID, para receber avisos de erro |
-| `DISCORD_WEBHOOK` | Opcional: webhook de um canal do Discord para receber as mesmas ofertas |
-| `AMAZON_TAG` | Sua tag da Amazon (ex: `alexlazario19-20`) |
-| `CANAIS_FONTE` | Canais públicos de onde puxar ofertas, separados por vírgula (ex: `canalA,canalB`) |
-| `SHOPEE_APP_ID`, `SHOPEE_SECRET` | Opcional: Open API de afiliados da Shopee |
-| `ALI_APP_KEY`, `ALI_APP_SECRET`, `ALI_TRACKING_ID` | Opcional: API de afiliados da AliExpress |
+## Desenvolvimento local
 
-### Busca própria no AliExpress
+Requisitos: Python 3 e as dependências listadas em `requirements.txt`.
 
-Com as chaves do AliExpress cadastradas, o bot pesquisa dois temas principais do nicho por rodada e tenta uma busca mais ampla quando o termo específico não traz resultados. A aprovação combina histórico de preço observado ou cupom da API que represente economia mínima, avaliação de pelo menos 85% e 20 vendas. Para o histórico, exige pelo menos duas observações anteriores separadas por uma hora e queda real mínima de 7%; não confia no preço antigo anunciado pelo vendedor. O link de afiliado e a foto vêm da API.
+1. Crie uma cópia local de `.env.example` chamada `.env`.
+2. Preencha os valores de desenvolvimento no `.env` local, sem colocar credenciais no Git.
+3. Instale as dependências com `pip install -r requirements.txt`.
+4. Não inicie o publicador nem acione o workflow manual durante o desenvolvimento, a menos que a produção esteja pausada e o teste tenha sido combinado.
 
-### Cupons do AliExpress
+`.env`, `ml_sessao.json`, o banco SQLite, logs e ambientes virtuais são arquivos locais e ficam fora do controle de versão. O `.env.example` contém apenas a estrutura das configurações.
 
-O bot recolhe os cupons do AliExpress citados nos canais de origem. Só entram os códigos vistos em **2 ou mais canais** nas últimas 24h (cupons gerais da AliExpress; cupons exclusivos de um canal ficam de fora). Quando aparecem cupons novos, ele posta **"CUPONS ALIEXPRESS ATIVOS"** com uma arte própria, valor e compra mínima de cada cupom e o seu link de afiliado (no máximo a cada `CUPONS_INTERVALO_HORAS`, padrão 4h). As ofertas do AliExpress também mostram os cupons do dia e as moedas citadas.
+## Antes de alterar filtros ou publicar
 
-### Variables (aba "Variables"), todas opcionais
-
-| Nome | O que faz | Padrão |
-|---|---|---|
-| `MAX_POR_RODADA` | Quantas ofertas no máximo por conferência | 2 |
-| `INTERVALO_POSTS` | Segundos entre uma postagem e outra | 20 |
-| `ALI_DESCONTO_MIN` | Economia mínima real do histórico ou cupom da busca do AliExpress | 7% |
-| `ALI_BUSCAS_POR_RODADA` | Temas pesquisados por rodada no AliExpress | 2 |
-| `ALI_POR_RODADA` | Quantas ofertas da busca do AliExpress por conferência | 2 |
-| `ALI_VENDAS_MIN` | Vendas mínimas do produto na busca do AliExpress | 20 |
-| `SILENCIO_INICIO` / `SILENCIO_FIM` | Horário de silêncio (Brasília): 1 post por execução, só desconto alto, sem som | 0 / 7 |
-| `NOITE_DESCONTO_MIN` | Desconto mínimo (%) para postar no horário de silêncio | 50 |
-| `DATAS_EVENTO` | Datas extras de promoção (ex: `2027-07-08..2027-07-10` para o Prime Day). Black Friday até Cyber Monday, 11/11, 12/12 e 15/03 já estão inclusas | — |
-| `SO_ELETRONICOS` | `1` posta só eletrônicos e parecidos; `0` posta tudo | 1 |
-
-## Como usar
-
-- **Ver o que o bot publicou**: conecte-se à VPS e rode `python bot.py --relatorio`.
-- **Rodar manualmente**: aba **Actions** → "Bot de ofertas" → **Run workflow**. Use apenas se o serviço da VPS estiver pausado, para evitar duas execuções ao mesmo tempo.
-- **Ver o que o bot publicou e filtrou**: no terminal da VPS, rode `python bot.py --relatorio` (últimos 7 e 30 dias; novos registros começam após esta versão).
-- **Pausar o bot automático**: pare o timer `stk-ofertas-bot.timer` na VPS.
-- **Adicionar/remover canais de origem**: edite o secret `CANAIS_FONTE`.
-
-## Avisos importantes
-
-- O GitHub pode atrasar as rodadas agendadas alguns minutos em horários de pico. É normal.
-- Em repositórios públicos, o GitHub **desliga o agendamento depois de 60 dias sem nenhuma alteração no repositório**. Ele manda um e-mail antes. Basta clicar em "Enable workflow" na aba Actions (ou fazer qualquer alteração no repositório).
-- Os registros das rodadas são públicos, mas não mostram token, tag nem os canais de origem.
-- O bot não usa as fotos dos canais de origem. Ele tenta pegar a foto e o título na própria Amazon e, se a Amazon bloquear, usa a prévia do link do produto.
-
-## Rodar no seu computador (opcional)
-
-```
-pip install -r requirements.txt
-cp .env.example .env     # e preencha
-python bot.py --verificar
-python bot.py --teste     # simula sem postar
-python bot.py
-```
-
-## Arquivos
-
-| Arquivo | Função |
-|---|---|
-| `bot.py` | Rodada principal |
-| `fontes.py` | Lê os canais do Telegram (e feeds RSS, se houver) |
-| `lojas.py` | Reconhece a loja e gera os links de afiliado |
-| `telegram_api.py` | Formato das mensagens e envio |
-| `banco.py` | Memória de ofertas, histórico de preços do AliExpress e relatório de publicações |
-| `mercadolivre.py`, `login_ml.py` | Mercado Livre via navegador (só no seu PC) |
-| `.github/workflows/bot.yml` | Agendamento no GitHub |
-| `testes.py` | Testes (`python testes.py`) |
-
+Confira a configuração efetivamente usada pela VPS e compare-a com os defaults do código. Uma mudança no GitHub não altera a produção. Faça alterações em uma branch, revise o diff e confirme o efeito esperado antes de qualquer deploy.
