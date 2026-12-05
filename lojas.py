@@ -4,6 +4,7 @@ Amazon, Shopee e AliExpress são resolvidas aqui.
 O Mercado Livre fica em mercadolivre.py, porque precisa do navegador.
 """
 import hashlib
+import html
 import hmac
 import json
 import logging
@@ -52,7 +53,8 @@ def identificar_loja(url):
 
 def resolver_url(url, max_saltos=3):
     """Segue redirecionamentos (encurtadores, links de sites de promoção)
-    até chegar na página da loja."""
+    até chegar na página do produto. Links do ML podem parar primeiro em
+    /sec/<codigo>; nesse caso, procura a URL canônica do anúncio na página."""
     atual = url
     for _ in range(max_saltos):
         try:
@@ -61,13 +63,45 @@ def resolver_url(url, max_saltos=3):
             log.warning("Não consegui abrir %s: %s", atual, e)
             return atual
         final = r.url
-        if identificar_loja(final):
+        loja_final = identificar_loja(final)
+        if loja_final and limpar_url(loja_final, final):
             return final
-        # Alguns sites redirecionam via JavaScript: procura o link da loja no HTML
-        achado = _LINK_DE_LOJA.search(r.text[:300_000])
-        if not achado:
-            return final
-        atual = achado.group(0).replace("\\/", "/").replace("&amp;", "&")
+        # O encurtador do ML pode terminar num link de afiliado /sec/<código>,
+        # que não contém o MLB. Procura o endereço canônico do anúncio no HTML
+        # antes de desistir, sem escolher links de outros produtos da página.
+        corpo = html.unescape(r.text[:300_000]).replace("\\/", "/")
+        if loja_final == MERCADO_LIVRE:
+            tags_canonicas = re.findall(
+                r'<(?:link|meta)\b[^>]*(?:rel=["\']canonical["\']|'
+                r'(?:property|name)=["\']og:url["\'])[^>]*>',
+                corpo, re.I,
+            )
+            for tag in tags_canonicas:
+                candidato = re.search(r'(?:href|content)=["\']([^"\']+)', tag, re.I)
+                if candidato:
+                    url_canonica = candidato.group(1).replace("&amp;", "&")
+                    if limpar_url(MERCADO_LIVRE, url_canonica):
+                        return url_canonica
+            # Algumas páginas não têm canonical, mas incluem o link do anúncio
+            # no estado inicial da aplicação. Só aceita URLs com ID MLB.
+            for achado in _LINK_DE_LOJA.finditer(corpo):
+                candidato = achado.group(0).rstrip(".,);]").replace("&amp;", "&")
+                if (identificar_loja(candidato) == MERCADO_LIVRE
+                        and limpar_url(MERCADO_LIVRE, candidato)):
+                    return candidato
+
+        # Outros sites podem redirecionar via JavaScript. Em páginas ML sem
+        # ID no primeiro destino, tenta abrir uma vez o destino intermediário.
+        achado = _LINK_DE_LOJA.search(corpo)
+        if achado:
+            proximo = achado.group(0).replace("&amp;", "&")
+            if proximo != atual:
+                atual = proximo
+                continue
+        if loja_final and final != atual:
+            atual = final
+            continue
+        return final
     return atual
 
 
