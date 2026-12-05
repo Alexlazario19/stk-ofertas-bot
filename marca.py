@@ -1,7 +1,6 @@
 """Marca d'água discreta: o texto "STK OFERTAS" em cinza no canto inferior esquerdo."""
 import io
 import logging
-import math
 
 import requests
 
@@ -13,6 +12,7 @@ ALTURA = 0.035     # altura da letra em relação à foto
 MARGEM = 0.025     # distância da borda em relação à foto
 COR = (128, 128, 128)  # cinza
 MAX_DIMENSAO = 4096
+TELA_TELEGRAM = 1080
 MAX_PIXELS = 40_000_000
 MAX_BYTES_TELEGRAM = 9_500_000
 
@@ -57,17 +57,13 @@ def aplicar(imagem):
 
         foto.thumbnail((MAX_DIMENSAO, MAX_DIMENSAO), Image.Resampling.LANCZOS)
         largura, altura = foto.size
-        proporcao = largura / altura
-        if proporcao > 20:
-            nova_altura = math.ceil(largura / 20)
-            tela = Image.new("RGB", (largura, nova_altura), "white")
-            tela.paste(foto, (0, (nova_altura - altura) // 2))
-            foto = tela
-        elif proporcao < 1 / 20:
-            nova_largura = math.ceil(altura / 20)
-            tela = Image.new("RGB", (nova_largura, altura), "white")
-            tela.paste(foto, ((nova_largura - largura) // 2, 0))
-            foto = tela
+        escala = min(TELA_TELEGRAM / largura, TELA_TELEGRAM / altura)
+        novo_tamanho = (max(1, round(largura * escala)), max(1, round(altura * escala)))
+        foto = foto.resize(novo_tamanho, Image.Resampling.LANCZOS)
+        tela = Image.new("RGB", (TELA_TELEGRAM, TELA_TELEGRAM), "white")
+        tela.paste(foto, ((TELA_TELEGRAM - foto.width) // 2,
+                          (TELA_TELEGRAM - foto.height) // 2))
+        foto = tela
 
         def gerar_jpeg(base, qualidade):
             final = base.convert("RGBA")
