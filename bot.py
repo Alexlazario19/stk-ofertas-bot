@@ -315,6 +315,11 @@ def processar(teste=False):
                 continue
 
             imagem = marca.aplicar(imagem)  # marca d'água na foto oficial do anúncio
+            if not imagem:
+                analisar("foto inválida para publicação")
+                banco.marcar(oferta.id, "sem_foto")
+                log.info("Oferta não publicada: foto inválida para o Telegram: %s", oferta.titulo[:60])
+                continue
             if config.DISCORD_WEBHOOK:
                 discord_api.postar(texto, imagem)
             if telegram_api.postar(texto, imagem, link_final):

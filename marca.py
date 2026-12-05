@@ -1,6 +1,7 @@
 """Marca d'água discreta: o texto "STK OFERTAS" em cinza no canto inferior esquerdo."""
 import io
 import logging
+import math
 
 import requests
 
@@ -11,6 +12,9 @@ OPACIDADE = 0.45   # 0 = invisível, 1 = sólida
 ALTURA = 0.035     # altura da letra em relação à foto
 MARGEM = 0.025     # distância da borda em relação à foto
 COR = (128, 128, 128)  # cinza
+MAX_DIMENSAO = 4096
+MAX_PIXELS = 40_000_000
+MAX_BYTES_TELEGRAM = 9_500_000
 
 FONTES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -32,35 +36,63 @@ def _fonte(tamanho):
 
 
 def aplicar(imagem):
-    """Recebe a foto (bytes ou URL) e devolve bytes JPEG com a marca d'água.
-    Se algo der errado, devolve a imagem original."""
+    """Normaliza a foto para o Telegram e aplica a marca d'água discreta."""
     if not imagem:
-        return imagem
+        return None
     try:
-        from PIL import Image, ImageDraw
+        from PIL import Image, ImageDraw, ImageOps
 
         dados = requests.get(imagem, timeout=20).content if isinstance(imagem, str) else imagem
-        foto = Image.open(io.BytesIO(dados)).convert("RGBA")
-        if foto.width < 300:  # fotos pequenas ficam melhores ampliadas
-            fator = 600 / foto.width
-            foto = foto.resize((600, int(foto.height * fator)), Image.LANCZOS)
+        original = Image.open(io.BytesIO(dados))
+        if original.width * original.height > MAX_PIXELS:
+            raise ValueError(f"imagem grande demais ({original.width}x{original.height})")
+        original = ImageOps.exif_transpose(original)
+        if original.mode in ("RGBA", "LA") or "transparency" in original.info:
+            rgba = original.convert("RGBA")
+            fundo = Image.new("RGBA", rgba.size, "white")
+            fundo.alpha_composite(rgba)
+            foto = fundo.convert("RGB")
+        else:
+            foto = original.convert("RGB")
 
-        tamanho = max(12, int(foto.height * ALTURA))
-        fonte = _fonte(tamanho)
-        margem = int(min(foto.size) * MARGEM)
+        foto.thumbnail((MAX_DIMENSAO, MAX_DIMENSAO), Image.Resampling.LANCZOS)
+        largura, altura = foto.size
+        proporcao = largura / altura
+        if proporcao > 20:
+            nova_altura = math.ceil(largura / 20)
+            tela = Image.new("RGB", (largura, nova_altura), "white")
+            tela.paste(foto, (0, (nova_altura - altura) // 2))
+            foto = tela
+        elif proporcao < 1 / 20:
+            nova_largura = math.ceil(altura / 20)
+            tela = Image.new("RGB", (nova_largura, altura), "white")
+            tela.paste(foto, ((nova_largura - largura) // 2, 0))
+            foto = tela
 
-        camada = Image.new("RGBA", foto.size, (0, 0, 0, 0))
-        desenho = ImageDraw.Draw(camada)
-        desenho.text((margem, foto.height - margem), TEXTO, font=fonte,
-                     fill=(*COR, int(255 * OPACIDADE)), anchor="ld")
-        final = Image.alpha_composite(foto, camada).convert("RGB")
+        def gerar_jpeg(base, qualidade):
+            final = base.convert("RGBA")
+            tamanho = max(12, int(final.height * ALTURA))
+            margem = int(min(final.size) * MARGEM)
+            camada = Image.new("RGBA", final.size, (0, 0, 0, 0))
+            desenho = ImageDraw.Draw(camada)
+            desenho.text((margem, final.height - margem), TEXTO, font=_fonte(tamanho),
+                         fill=(*COR, int(255 * OPACIDADE)), anchor="ld")
+            saida = io.BytesIO()
+            Image.alpha_composite(final, camada).convert("RGB").save(
+                saida, "JPEG", quality=qualidade, optimize=True
+            )
+            return saida.getvalue()
 
-        saida = io.BytesIO()
-        final.save(saida, "JPEG", quality=90)
-        return saida.getvalue()
+        for limite, qualidade in ((MAX_DIMENSAO, 88), (3072, 84), (2048, 80)):
+            candidato = foto.copy()
+            candidato.thumbnail((limite, limite), Image.Resampling.LANCZOS)
+            dados_jpeg = gerar_jpeg(candidato, qualidade)
+            if len(dados_jpeg) <= MAX_BYTES_TELEGRAM:
+                return dados_jpeg
+        raise ValueError("não foi possível reduzir a foto ao limite do Telegram")
     except Exception as e:
         log.warning("Não consegui aplicar a marca d'água: %s", e)
-        return imagem
+        return None
 
 
 TEMAS = {

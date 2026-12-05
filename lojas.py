@@ -180,6 +180,48 @@ def _imagem_og(texto):
     return _html.unescape(conteudo.group(2)).strip()
 
 
+def _imagem_jsonld(texto):
+    """Tenta obter a imagem do objeto Product dos dados estruturados da loja."""
+    scripts = re.finditer(
+        r"""<script\b(?=[^>]*type=["']application/ld\+json["'])[^>]*>(.*?)</script>""",
+        texto, re.I | re.S,
+    )
+
+    def percorrer(obj):
+        if isinstance(obj, dict):
+            tipo = obj.get("@type", "")
+            tipos = tipo if isinstance(tipo, list) else [tipo]
+            if any(str(t).rsplit("/", 1)[-1].casefold() == "product" for t in tipos):
+                imagem = obj.get("image", "")
+                imagens = imagem if isinstance(imagem, list) else [imagem]
+                for item in imagens:
+                    if isinstance(item, str) and item.strip():
+                        return item.strip()
+                    if isinstance(item, dict):
+                        url = item.get("url") or item.get("contentUrl") or item.get("@id")
+                        if isinstance(url, str) and url.strip():
+                            return url.strip()
+            for valor in obj.values():
+                achado = percorrer(valor)
+                if achado:
+                    return achado
+        elif isinstance(obj, list):
+            for valor in obj:
+                achado = percorrer(valor)
+                if achado:
+                    return achado
+        return ""
+
+    for script in scripts:
+        try:
+            achado = percorrer(json.loads(script.group(1).strip()))
+        except (TypeError, ValueError):
+            continue
+        if achado:
+            return html.unescape(achado)
+    return ""
+
+
 def dados_produto(loja, url_limpa):
     """Lê nome e imagem OG da página oficial do produto, quando disponível."""
     if loja not in _CDN_IMAGENS:
@@ -195,7 +237,7 @@ def dados_produto(loja, url_limpa):
     titulo = re.sub(r"\s+", " ", titulo.group(1)).strip() if titulo else ""
     imagem = _AMZ_IMAGEM.search(r.text) if loja == AMAZON else None
     imagem = next((g for g in imagem.groups() if g), "") if imagem else ""
-    imagem = imagem or _imagem_og(r.text)
+    imagem = imagem or _imagem_jsonld(r.text) or _imagem_og(r.text)
     import html as _html
     return _html.unescape(titulo), imagem
 
