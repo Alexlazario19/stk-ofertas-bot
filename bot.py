@@ -283,8 +283,9 @@ def processar(teste=False):
 
             # Link que aparece escrito no post: encurtado (o original continua
             # sendo usado na prévia da loja)
-            # Só não encurta se já for um link curto oficial da loja (ex: s.click.aliexpress)
-            link_visivel = (link_final if descricoes.eh_link_curto(link_final)
+            # Mercado Livre já fornece links de afiliado curtos (meli.la); preserve o link original.
+            link_visivel = (link_final if nome_loja == lojas.MERCADO_LIVRE
+                            or descricoes.eh_link_curto(link_final)
                             else lojas.encurtar(link_final, nome_loja))
             cupom, cupons_dia = oferta.cupom, []
             if nome_loja == lojas.ALIEXPRESS:

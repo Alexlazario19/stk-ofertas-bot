@@ -268,7 +268,7 @@ def desconto(preco, preco_antigo):
 
 ENCURTADORES_OFICIAIS = ("s.click.aliexpress.com", "a.aliexpress.com", "s.shopee.com.br", "shope.ee",
                          "amzn.to", "a.co", "link.amazon",
-                         "tinyurl.com", "is.gd")
+                         "tinyurl.com", "is.gd", "meli.la")
 
 
 def post_cupons(validos, link, campanhas=(), loja="AliExpress", prime=""):
