@@ -153,7 +153,7 @@ CATEGORIAS_ELETRONICAS = {"notebook", "monitor", "tv", "audio", "celular", "hard
 ELETRONICOS_EXTRA = (
     "carregador", "cabo usb", "usb-c", "usb c", "power bank", "powerbank", "smartwatch",
     "relógio inteligente", "relogio inteligente", "smartband", "smart band", "câmera", "camera",
-    "drone", "roteador", "wi-fi", "wifi", "alexa", "echo dot", "kindle", "tablet", "ipad",
+    "drone", "roteador", "wi-fi", "wifi", "alexa", "echo dot", "kindle", "ipad",
     "projetor", "impressora", "pendrive", "pen drive", "cartão de memória", "cartao de memoria",
     "hd externo", "ssd externo", "lâmpada inteligente", "lampada inteligente", "tomada inteligente",
     "smart", "bluetooth", "led rgb", "fita led", "ring light", "nobreak", "estabilizador",
@@ -186,6 +186,13 @@ NAO_ELETRONICOS = ("mixer", "liquidificador", "batedeira", "air fryer", "airfrye
                    "ração", "racao", "detergente", "sabão", "sabao", "perfume", "body splash",
                    "shampoo", "creatina", "whey", "camiseta", "calça", "calca", "tênis", "tenis",
                    "vinho", "cerveja", "chocolate", "fralda", "papel higiênico",
+                   # Produtos veterinários e para animais não fazem parte do nicho.
+                   "nexgard", "antipulgas", "vermífugo", "vermifugo", "vermífugos", "vermifugos",
+                   "medicamento veterinário", "medicamento veterinario", "petisco", "coleira",
+                   "para cães", "para caes", "cães", "caes", "para gatos", "gato", "gatos",
+                   "para cachorro", "para cachorros", "para pets", "cães e gatos", "caes e gatos",
+                   "areia para gato", "areia para gatos",
+                   "tabletes",
                    "ventilador de mesa", "ventilador de teto", "ventilador portátil",
                    "ventilador portatil", "mini ventilador", "ventilador usb")
 
@@ -194,7 +201,9 @@ def eh_eletronico(titulo):
     t = f" {titulo.lower()} "
     if any(p in t for p in NAO_ELETRONICOS):
         return False
-    return categoria(titulo)[0] in CATEGORIAS_ELETRONICAS or any(p in t for p in ELETRONICOS_EXTRA)
+    return (categoria(titulo)[0] in CATEGORIAS_ELETRONICAS
+            or any(p in t for p in ELETRONICOS_EXTRA)
+            or bool(re.search(r"\btablets?\b", t)))
 
 
 def categoria(titulo):
