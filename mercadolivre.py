@@ -60,16 +60,20 @@ class GeradorML:
 
         if not config.ML_SESSAO.exists():
             raise SessaoExpirada("Arquivo ml_sessao.json não encontrado. Rode login_ml.py.")
-        self._pw = sync_playwright().start()
-        self._navegador = self._pw.chromium.launch(headless=not self.visivel)
-        self._contexto = self._navegador.new_context(
-            storage_state=str(config.ML_SESSAO),
-            user_agent=config.USER_AGENT,
-            locale="pt-BR",
-            viewport={"width": 1280, "height": 900},
-        )
-        self._pagina = self._contexto.new_page()
-        return self
+        try:
+            self._pw = sync_playwright().start()
+            self._navegador = self._pw.chromium.launch(headless=not self.visivel)
+            self._contexto = self._navegador.new_context(
+                storage_state=str(config.ML_SESSAO),
+                user_agent=config.USER_AGENT,
+                locale="pt-BR",
+                viewport={"width": 1280, "height": 900},
+            )
+            self._pagina = self._contexto.new_page()
+            return self
+        except Exception:
+            self._fechar()
+            raise
 
     def __exit__(self, *exc):
         try:
@@ -77,13 +81,20 @@ class GeradorML:
             if self._contexto and not self._sessao_caiu():
                 self._contexto.storage_state(path=str(config.ML_SESSAO))
         finally:
-            for item in (self._contexto, self._navegador):
-                try:
-                    item and item.close()
-                except Exception:
-                    pass
-            if self._pw:
+            self._fechar()
+
+    def _fechar(self):
+        for item in (self._contexto, self._navegador):
+            try:
+                item and item.close()
+            except Exception:
+                pass
+        if self._pw:
+            try:
                 self._pw.stop()
+            except Exception:
+                pass
+        self._pagina = self._contexto = self._navegador = self._pw = None
 
     def _sessao_caiu(self):
         url = (self._pagina.url if self._pagina else "") or ""

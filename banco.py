@@ -65,7 +65,19 @@ class Banco:
         )
 
     def ja_visto(self, chave):
-        return self.con.execute("SELECT 1 FROM vistos WHERE chave=?", (chave,)).fetchone() is not None
+        linha = self.con.execute(
+            "SELECT situacao, quando FROM vistos WHERE chave=?", (chave,)
+        ).fetchone()
+        if not linha:
+            return False
+        situacao, quando = linha
+        # Falhas temporárias podem se resolver (sessão/API recuperada ou foto disponível).
+        # Evita repetir a tentativa em cada ciclo de 5 minutos.
+        intervalo = {"falhou": 6 * 3600, "aguardando_login": 6 * 3600,
+                     "sem_foto": 12 * 3600}.get(situacao)
+        if intervalo and time.time() - (quando or 0) >= intervalo:
+            return False
+        return True
 
     def produto_recente(self, chave, dias=3):
         """O mesmo produto pode voltar em outra oferta; só repete depois de X dias."""
