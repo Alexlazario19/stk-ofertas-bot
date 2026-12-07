@@ -194,7 +194,12 @@ NAO_ELETRONICOS = ("mixer", "liquidificador", "batedeira", "air fryer", "airfrye
                    "areia para gato", "areia para gatos",
                    "tabletes",
                    "ventilador de mesa", "ventilador de teto", "ventilador portátil",
-                   "ventilador portatil", "mini ventilador", "ventilador usb")
+                   "ventilador portatil", "mini ventilador", "ventilador usb",
+                   "capa para cadeira", "capa de cadeira", "capa cadeira gamer",
+                   "capa para cadeira gamer", "capa de cadeira gamer",
+                   "capa protetora para cadeira", "capa protetora de cadeira",
+                   "capa para assento de cadeira", "revestimento para cadeira",
+                   "revestimento de cadeira")
 
 
 def eh_eletronico(titulo):
