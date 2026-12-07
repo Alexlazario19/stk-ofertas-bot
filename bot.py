@@ -430,6 +430,13 @@ def main():
         # Época de promoção: mais ofertas por conferência
         config.MAX_POR_RODADA += 1
         config.ALI_POR_RODADA += 1
+        # Aumenta a cobertura do AliExpress e flexibiliza só a validação de
+        # histórico e volume durante o evento, sem afrouxar a avaliação mínima.
+        config.ALI_BUSCAS_POR_RODADA = min(config.ALI_BUSCAS_POR_RODADA + 2, 4)
+        config.ALI_DESCONTO_MIN = min(config.ALI_DESCONTO_MIN, 5)
+        config.ALI_VENDAS_MIN = min(config.ALI_VENDAS_MIN, 10)
+        log.info("Evento: AliExpress com %d temas por rodada, queda mínima %d%% e %d vendas mínimas",
+                 config.ALI_BUSCAS_POR_RODADA, config.ALI_DESCONTO_MIN, config.ALI_VENDAS_MIN)
     log.info("Modo de postagem: %s | %d canais fonte", m, len(config.CANAIS_FONTE))
     for i, c in enumerate(config.CANAIS_FONTE, 1):
         log.info("  fonte %d: %s", i, c)
