@@ -263,7 +263,8 @@ class Banco:
         self.con.commit()
         return analise
 
-    def limpar_antigos(self, dias=30):
+    def limpar_antigos(self, dias=1):
+        """Mantém a deduplicação por 24h; histórico de preços é preservado por 90 dias."""
         self.con.execute("DELETE FROM vistos WHERE quando<?", (int(time.time()) - dias * 86400,))
         self.con.execute("DELETE FROM cupons WHERE quando<?", (int(time.time()) - 3 * 86400,))
         self.con.execute("DELETE FROM historico_precos_ali WHERE quando<?", (int(time.time()) - 90 * 86400,))
