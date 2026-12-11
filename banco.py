@@ -73,7 +73,8 @@ class Banco:
         situacao, quando = linha
         # Falhas temporárias podem se resolver (sessão/API recuperada ou foto disponível).
         # Evita repetir a tentativa em cada ciclo de 5 minutos.
-        intervalo = {"falhou": 6 * 3600, "aguardando_login": 6 * 3600,
+        intervalo = {"falhou": 6 * 3600, "sem_preco": 6 * 3600,
+                     "aguardando_login": 6 * 3600,
                      "sem_foto": 12 * 3600}.get(situacao)
         if intervalo and time.time() - (quando or 0) >= intervalo:
             return False

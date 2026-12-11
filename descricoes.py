@@ -147,7 +147,7 @@ _GB_RAM = re.compile(r"\b(\d{1,2})\s?gb\b(?!\s?(?:de\s)?(?:ssd|nvme|hd|emmc))(?:
 
 
 # Categorias que contam como "eletrônicos e parecidos"
-# (cozinha e ferramenta só contam quando são elétricas: ver ELETRONICOS_EXTRA)
+# (cozinha e ferramenta não fazem parte do nicho do canal)
 CATEGORIAS_ELETRONICAS = {"notebook", "monitor", "tv", "audio", "celular", "hardware",
                           "periferico", "games", "setup"}
 ELETRONICOS_EXTRA = (
@@ -169,10 +169,6 @@ ELETRONICOS_EXTRA = (
     "relé smart", "rele smart", "fechadura inteligente", "lâmpada compatível com alexa",
     "lampada compativel com alexa",
     "painel solar", "placa solar", "energia solar", "inversor", "bateria", "pilha recarregável",
-    # ferramentas elétricas
-    "esmerilhadeira", "furadeira", "parafusadeira", "serra circular", "serra tico", "tico-tico",
-    "lixadeira", "compressor", "lavadora de alta", "soprador", "chave de impacto", "multímetro",
-    "multimetro",
 )
 NAO_ELETRONICOS = ("mixer", "liquidificador", "batedeira", "air fryer", "airfryer",
                    "fritadeira", "sanduicheira", "panela elétrica", "panela eletrica",
@@ -259,8 +255,20 @@ def nome_curto(titulo, limite=75):
 
 
 def _valor(preco):
+    """Converte preços BRL comuns (R$ 1.299,90 ou 1299.90) em número."""
+    texto = re.sub(r"[^\d,.]", "", str(preco or ""))
+    if not re.search(r"\d", texto):
+        return 0.0
+    if "," in texto:
+        inteiro, decimal = texto.rsplit(",", 1)
+        inteiro = re.sub(r"\D", "", inteiro)
+        decimal = re.sub(r"\D", "", decimal)
+        texto = f"{inteiro}.{decimal}" if decimal else inteiro
+    elif texto.count(".") > 1 or ("." in texto and len(texto.rsplit(".", 1)[1]) == 3):
+        texto = texto.replace(".", "")
     try:
-        return float(re.sub(r"[^\d,]", "", preco).replace(",", "."))
+        valor = float(texto)
+        return valor if valor > 0 and valor < float("inf") else 0.0
     except ValueError:
         return 0.0
 

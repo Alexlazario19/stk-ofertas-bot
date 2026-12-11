@@ -219,11 +219,18 @@ def processar(teste=False):
             if config.LIMITE_TOTAL and postadas >= config.LIMITE_TOTAL:
                 break
             # Filtro de qualidade: nada muito barato nem com desconto fraco
-            pct = oferta.desconto or descricoes.desconto(oferta.preco, oferta.preco_antigo)
-            valor = descricoes._valor(oferta.preco) if oferta.preco else 0
+            preco_validacao = oferta.preco or oferta.preco_pix
+            valor = descricoes._valor(preco_validacao)
+            if valor <= 0:
+                analisar("sem preço válido")
+                if not teste:
+                    banco.marcar(oferta.id, "sem_preco")
+                log.info("Oferta descartada sem preço válido: %s", oferta.titulo[:60])
+                continue
+            pct = oferta.desconto or descricoes.desconto(preco_validacao, oferta.preco_antigo)
             eh_ml = loja_analise == lojas.MERCADO_LIVRE
             preco_minimo_invalido = (valor < config.ML_PRECO_MIN if eh_ml
-                                     else bool(valor and valor < config.PRECO_MIN))
+                                     else valor < config.PRECO_MIN)
             desconto_fonte_minimo = config.ML_DESCONTO_MIN if eh_ml else config.DESCONTO_MIN_CANAIS
             if (preco_minimo_invalido
                     or (oferta.preco_antigo and pct < desconto_fonte_minimo)):
